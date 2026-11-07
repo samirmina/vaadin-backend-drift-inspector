@@ -1,6 +1,6 @@
 # Drift Inspector MCP Server
 
-[![Build](https://github.com/backendmcp/vaadin-backend-drift-inspector/actions/workflows/ci.yml/badge.svg)](https://github.com/backendmcp/vaadin-backend-drift-inspector/actions/workflows/ci.yml)
+[![Build](https://github.com/samirmina/vaadin-backend-drift-inspector/actions/workflows/ci.yml/badge.svg)](https://github.com/samirmina/vaadin-backend-drift-inspector/actions/workflows/ci.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/com.backendmcp/vaadin-backend-drift-inspector.svg)](https://search.maven.org/artifact/com.backendmcp/vaadin-backend-drift-inspector)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 

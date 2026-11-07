@@ -8,8 +8,8 @@ services:
     container_name: backend-drift-inspector
     volumes:
       # Mount source code for analysis
-      - ./backend-source:/workspace/backend:ro
-      - ./vaadin-source:/workspace/vaadin:ro
+      - ./test-data/backend:/workspace/backend:ro
+      - ./test-data/vaadin:/workspace/vaadin:ro
       # Mount config and output
       - ./drift-inspector.yaml:/workspace/drift-inspector.yaml:ro
       - ./reports:/workspace/reports
