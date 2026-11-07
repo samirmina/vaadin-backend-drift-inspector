@@ -9,7 +9,7 @@
 
     <name>Vaadin Backend Drift Inspector</name>
     <description>Pure Java MCP tool to detect drift between Spring Boot backend and Vaadin views</description>
-    <url>https://github.com/backendmcp/vaadin-backend-drift-inspector</url>
+    <url>https://github.com/samirmina/vaadin-backend-drift-inspector</url>
     <inceptionYear>2026</inceptionYear>
 
     <licenses>
@@ -30,9 +30,9 @@
     </developers>
 
     <scm>
-        <connection>scm:git:https://github.com/backendmcp/vaadin-backend-drift-inspector.git</connection>
-        <developerConnection>scm:git:https://github.com/backendmcp/vaadin-backend-drift-inspector.git</developerConnection>
-        <url>https://github.com/backendmcp/vaadin-backend-drift-inspector</url>
+        <connection>scm:git:https://github.com/samirmina/vaadin-backend-drift-inspector.git</connection>
+        <developerConnection>scm:git:https://github.com/samirmina/vaadin-backend-drift-inspector.git</developerConnection>
+        <url>https://github.com/samirmina/vaadin-backend-drift-inspector</url>
         <tag>HEAD</tag>
     </scm>
 
