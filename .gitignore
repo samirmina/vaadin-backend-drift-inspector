@@ -18,11 +18,15 @@ target/
 .drift-cache/
 *.cache
 
-# Test artifacts
+# Test artifacts & generated reports
 test-*.json
 debug-*.json
 integration-*.json
 final-report.json
+drift-report.json
+test-nav.json
+test-report.json
+annotation-test.json
 
 # Temporary files
 *.tmp
@@ -35,3 +39,6 @@ Thumbs.db
 
 # Documentation (generated)
 dependency-reduced-pom.xml
+
+# Local config (optional - uncomment if you want to ignore local config)
+# drift-inspector.yaml

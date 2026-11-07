@@ -10,7 +10,7 @@
     <packaging>jar</packaging>
 
     <name>Vaadin Backend Drift Inspector</name>
-    <description>Pure Java MCP tool to detect drift between Spring backend and Vaadin views</description>
+    <description>Pure Java MCP server detecting drift between Spring Boot backend and Vaadin views</description>
     <url>https://github.com/backendmcp/vaadin-backend-drift-inspector</url>
     <inceptionYear>2026</inceptionYear>
 
@@ -47,6 +47,7 @@
         <picocli.version>4.7.5</picocli.version>
         <slf4j.version>2.0.13</slf4j.version>
         <logback.version>1.5.6</logback.version>
+        <mcp.version>2.1.0</mcp.version>
         <gpg.keyname>${env.GPG_KEYNAME}</gpg.keyname>
     </properties>
 
@@ -90,6 +91,13 @@
             <groupId>org.mapdb</groupId>
             <artifactId>mapdb</artifactId>
             <version>3.0.10</version>
+        </dependency>
+
+        <!-- MCP Java SDK for stdio transport -->
+        <dependency>
+            <groupId>io.modelcontextprotocol.sdk</groupId>
+            <artifactId>mcp</artifactId>
+            <version>${mcp.version}</version>
         </dependency>
 
         <!-- Picocli for CLI -->
@@ -176,6 +184,19 @@
                         <include>**/*Test.java</include>
                     </includes>
                     <useFile>false</useFile>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.2</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <addClasspath>true</addClasspath>
+                            <mainClass>com.backendmcp.Main</mainClass>
+                        </manifest>
+                    </archive>
                 </configuration>
             </plugin>
             <plugin>

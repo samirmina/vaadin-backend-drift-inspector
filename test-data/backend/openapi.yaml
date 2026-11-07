@@ -1,0 +1,106 @@
+openapi: 3.0.3
+info:
+  title: Sample Backend API
+  version: "2.0.0"
+paths:
+  /api/v2/users:
+    get:
+      summary: Get all users
+      operationId: UserController#getAll
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of users
+    post:
+      summary: Create user
+      operationId: UserController#create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+      responses:
+        '201':
+          description: User created
+
+  /api/v2/users/{id}:
+    get:
+      summary: Get user by ID
+      operationId: UserController#getById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User found
+    delete:
+      summary: Delete user
+      operationId: UserController#delete
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: User deleted
+
+  /api/v2/reports/analytics:
+    get:
+      summary: Get analytics dashboard data
+      operationId: AnalyticsController#getDashboard
+      parameters:
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Analytics data
+
+  /api/v2/products:
+    get:
+      summary: Get all products
+      operationId: ProductController#getAll
+      responses:
+        '200':
+          description: List of products
+
+  /api/v2/orders:
+    post:
+      summary: Create order
+      operationId: OrderController#create
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Order created
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
