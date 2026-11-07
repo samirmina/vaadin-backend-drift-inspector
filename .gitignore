@@ -1,0 +1,37 @@
+# Build artifacts
+target/
+*.class
+*.jar
+*.war
+
+# IDE
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Maven
+.mvn/wrapper/maven-wrapper.jar
+
+# Cache
+.drift-cache/
+*.cache
+
+# Test artifacts
+test-*.json
+debug-*.json
+integration-*.json
+final-report.json
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Documentation (generated)
+dependency-reduced-pom.xml

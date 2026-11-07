@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  drift-inspector:
+    build: .
+    container_name: drift-inspector
+    volumes:
+      - ./backend:/app/backend
+      - ./vaadin:/app/vaadin
+      - ./.drift-cache:/app/.drift-cache
+      - ./drift-inspector.yaml:/app/drift-inspector.yaml
+    command: ["backend", "vaadin", "--incremental", "--capability-map", "--security-scan", "--user-flow", "-o", "json"]
+    environment:
+      - JAVA_OPTS=-Xmx2g
