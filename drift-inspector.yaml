@@ -1,0 +1,34 @@
+---
+exclude:
+  paths:
+  - "**/health/**"
+  - "**/actuator/**"
+  - "**/metrics/**"
+  - "**/swagger/**"
+  - "**/api-docs/**"
+  - "**/h2-console/**"
+  methods:
+  - "count*"
+  - "findById"
+  - "findAll*"
+  - "search"
+  - "exists*"
+  fields:
+  - "version"
+  - "createdAt"
+  - "updatedAt"
+  - "password"
+  - "secret"
+  - "token"
+severity:
+  ENTITY_FIELD: "MEDIUM"
+  ORPHANED_BINDING: "CRITICAL"
+  SERVICE_METHOD: "MEDIUM"
+  CONTROLLER_ENDPOINT: "HIGH"
+output:
+  file: "drift-report.json"
+  format: "JSON"
+  prettyPrint: true
+annotation:
+  enabled: true
+  className: "com.backendmcp.annotation.NeedsVaadinView"

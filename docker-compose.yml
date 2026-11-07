@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  backend-drift-inspector:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: backend-drift-inspector
+    volumes:
+      # Mount source code for analysis
+      - ./backend-source:/workspace/backend:ro
+      - ./vaadin-source:/workspace/vaadin:ro
+      # Mount config and output
+      - ./drift-inspector.yaml:/workspace/drift-inspector.yaml:ro
+      - ./reports:/workspace/reports
+    working_dir: /workspace
+    entrypoint: ["java", "-jar", "app.jar"]
+    # Example usage:
+    # docker compose run --rm backend-drift-inspector \
+    #   --backend-path=/workspace/backend \
+    #   --vaadin-path=/workspace/vaadin \
+    #   --config=/workspace/drift-inspector.yaml \
+    #   --output=/workspace/reports/drift-report.json
