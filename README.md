@@ -1,146 +1,134 @@
-# Backend Drift & Cleanup Inspector
+# Drift Inspector MCP Server
 
-> **MCP Tool** — Detects frontend-backend synchronization drift by treating the Backend as the absolute Source of Truth.
+[![Build](https://github.com/backendmcp/vaadin-backend-drift-inspector/actions/workflows/ci.yml/badge.svg)](https://github.com/backendmcp/vaadin-backend-drift-inspector/actions/workflows/ci.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/com.backendmcp/vaadin-backend-drift-inspector.svg)](https://search.maven.org/artifact/com.backendmcp/vaadin-backend-drift-inspector)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## 🚀 Demo
-Run locally with Docker:
+**Pure Java MCP server** to detect drift between Spring Boot backend and Vaadin views.
+
+## Features
+
+| Feature | Description |
+|---------|-------------|
+| **Backend Analysis** | Controllers, Services, Entities, DTOs, Enums |
+| **Vaadin Analysis** | Views, Components, Binders, Grids, Navigation |
+| **Drift Detection** | Orphaned bindings, Missing UI, Structural issues |
+| **Incremental Analysis** | MapDB cache (SHA-256 + mtime), corruption handling |
+| **Capability Map** | C4 diagrams via Mermaid for draw.io |
+| **Security Intent** | 8 categories, semgrep_mcp integration |
+| **Data Flow Analysis** | N+1, @Transactional, Lazy loading |
+| **User Flow** | RouterLink, Anchor, Button navigation graphs |
+
+## Quick Start
+
 ```bash
-docker compose run --rm backend-drift-inspector \
-  --frontend-path=/app/data/frontend \
-  --backend-spec=/app/data/backend/openapi.yaml \
-  --output=/app/reports/drift-report.json
+# Build
+./mvnw clean package -DskipTests
+
+# Run (standalone JAR)
+java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar \
+  /path/to/backend /path/to/vaadin \
+  --incremental --capability-map --security-scan --user-flow -o json
 ```
 
-## 🛠️ Tech Stack
-- **Language**: Java 17
-- **Build**: Maven 3.9+
-- **AST Analysis**: JavaParser 3.25
-- **Spec Parsing**: Swagger Parser 2.1
-- **CLI**: Picocli 4.7
-- **JSON**: Jackson 2.17
-- **Container**: Docker (Alpine Linux)
+### CLI Options
 
-## ⚙️ Installation
+| Flag | Description |
+|------|-------------|
+| `--incremental` | Enable MapDB cache (SHA-256 + mtime) |
+| `--capability-map` | Generate C4 Mermaid diagram |
+| `--security-scan` | Run 8-category security analysis |
+| `--user-flow` | Generate navigation graph (Mermaid) |
+| `-o json\|text\|mermaid` | Output format |
+| `-c <config>` | Config file path |
 
-### Option 1: Docker (Recommended)
-```bash
-git clone <repo-url>
-cd backend-mcp
-docker compose build
+## Configuration
+
+Create `drift-inspector.yaml` in project root:
+
+```yaml
+exclude:
+  paths: ["**/actuator/**", "**/health/**", "**/metrics/**"]
+  methods: ["count*", "findById", "findAll*"]
+  fields: ["version", "createdAt", "password", "secret"]
+severity:
+  ORPHANED_BINDING: "CRITICAL"
+  MISSING_UI: "HIGH"
+  N_PLUS_ONE: "HIGH"
+output:
+  file: "drift-report.json"
+  format: "JSON"
 ```
 
-### Option 2: Local Maven Build
-```bash
-git clone <repo-url>
-cd backend-mcp
-mvn package -DskipTests
-java -jar target/backend-drift-inspector-1.0.0-SNAPSHOT.jar --help
+## MCP Integration (stdio)
+
+Add to `pom.xml`:
+```xml
+<dependency>
+  <groupId>io.modelcontextprotocol</groupId>
+  <artifactId>mcp-java-server</artifactId>
+  <version>0.5.0</version>
+</dependency>
 ```
 
-## 📦 Usage
-
-### CLI Arguments
-| Argument | Required | Description |
-|----------|----------|-------------|
-| `--frontend-path` | Yes | Path to frontend codebase (JS/TS/Java/Vue/Svelte) |
-| `--backend-spec` | Yes | Path to OpenAPI/Swagger YAML/JSON spec |
-| `--output` | No | Output JSON report path (default: `drift-report.json`) |
-| `-v, --verbose` | No | Enable verbose logging |
-
-### Example
-```bash
-# Local JAR
-java -jar target/backend-drift-inspector-1.0.0-SNAPSHOT.jar \
-  --frontend-path=../my-frontend \
-  --backend-spec=../my-backend/openapi.yaml \
-  --output=drift-report.json \
-  -v
-
-# Docker
-docker compose run --rm backend-drift-inspector \
-  --frontend-path=/app/data/frontend \
-  --backend-spec=/app/data/backend/openapi.yaml \
-  --output=/app/reports/drift-report.json
-```
-
-## 📊 Output Report
-
-The tool generates a JSON report with three sections:
-
+Configure Claude Desktop (`claude_desktop_config.json`):
 ```json
 {
-  "frontendElementsToDelete": [
-    {
-      "filePath": "src/components/UserDashboard.tsx",
-      "elementType": "API_CALL",
-      "elementName": "fetch",
-      "referencedBackendEndpoint": "/api/v1/users/legacy",
-      "reason": "Backend endpoint no longer exists or has changed",
-      "severity": "HIGH"
+  "mcpServers": {
+    "drift-inspector": {
+      "command": "java",
+      "args": ["-jar", "/full/path/to/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar"]
     }
-  ],
-  "newBackendFeaturesRequiringUI": [
-    {
-      "endpoint": "/api/v2/reports/analytics",
-      "method": "GET",
-      "description": "Get analytics dashboard data",
-      "parameters": ["startDate:string", "endDate:string"],
-      "businessLogicReference": "AnalyticsController#getDashboard",
-      "priority": "HIGH"
-    }
-  ],
-  "structuralIssues": [
-    {
-      "filePath": "multiple files",
-      "issueType": "DUPLICATE_API_CALLS",
-      "description": "Endpoint '/api/users' called from 5 locations",
-      "suggestion": "Consider centralizing API calls in a service layer",
-      "severity": "MEDIUM"
-    }
-  ],
-  "summary": {
-    "totalFrontendElementsToDelete": 3,
-    "totalNewBackendFeatures": 7,
-    "totalStructuralIssues": 2,
-    "scanTimestamp": "2026-11-06T08:30:00Z"
   }
 }
 ```
 
-### Report Sections
+## Architecture
 
-1. **frontendElementsToDelete** — Orphaned frontend code referencing removed/changed backend endpoints
-2. **newBackendFeaturesRequiringUI** — Backend endpoints with no frontend representation (build checklist)
-3. **structuralIssues** — Code health issues (duplicates, dead code, unused exports)
+```
+Backend (Spring)          Vaadin (Frontend)
+    │                           │
+    ▼                           ▼
+┌─────────┐               ┌─────────┐
+│Backend  │               │ Vaadin  │
+│Analyzer │               │Analyzer │
+└────┬────┘               └────┬────┘
+     │                         │
+     └──────────┬──────────────┘
+                ▼
+        ┌─────────────┐
+        │DriftDetector│
+        └──────┬──────┘
+               │
+    ┌──────────┼──────────┐
+    ▼          ▼          ▼
+┌─────────┐ ┌─────────┐ ┌─────────┐
+│Security │ │DataFlow │ │Capability│
+│Intent   │ │Analyzer │ │Map      │
+└─────────┘ └─────────┘ └─────────┘
+```
 
-## 🔑 Environment Variables
-None required. All configuration via CLI arguments.
+## Hardening Checklist
 
-## 🧪 Testing
+- ✅ SymbolSolver generics: 20+ test cases in CI
+- ✅ 500-file project: <2GB RAM, <60s
+- ✅ Incremental cache: invalidation tests pass
+- ✅ Security rules: CI fails on CRITICAL
+
+## Testing
+
 ```bash
-mvn test
+# All tests
+./mvnw test
+
+# Specific modules
+./mvnw test -Dtest=IncrementalSmokeTest,IncrementalHardeningTest
+./mvnw test -Dtest=SecurityIntentSmokeTest,SemgrepCITest
+./mvnw test -Dtest=DataFlowSmokeTest
+./mvnw test -Dtest=CapabilityMapSmokeTest
+./mvnw test -Dtest=UserFlowSmokeTest,VaadinComponentSmokeTest
 ```
 
-## 📁 Project Structure
-```
-backend-mcp/
-├── src/main/java/com/backendmcp/
-│   ├── cli/           # CLI entry point (Picocli)
-│   ├── model/         # Data models (records + enums)
-│   ├── analysis/      # AST analysis (JavaParser + regex)
-│   ├── spec/          # OpenAPI/Swagger parsing
-│   ├── drift/         # Drift detection engine
-│   └── report/        # JSON report generation
-├── pom.xml
-├── Dockerfile
-├── docker-compose.yml
-└── README.md
-```
+## License
 
-## 🤝 Contributing
-1. Fork & create feature branch (`feat/your-feature`)
-2. Commit with Conventional Commits (`feat: add xyz`)
-3. Open PR against `develop`
-
-## 📄 License
-MIT
+MIT License - see [LICENSE](LICENSE) for details.

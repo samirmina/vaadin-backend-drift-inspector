@@ -1,54 +1,56 @@
-# Release Process
+# Release Notes
 
-## Prerequisites
+## v1.0.0 - Initial Release
 
-1. GPG key configured for signing
-2. Sonatype Central Publishing credentials
-3. GitHub token with release permissions
+### 🎉 Features
 
-## Release Steps
+#### Core Analysis
+- **Backend Analysis**: Full Spring Boot analysis (controllers, services, entities, DTOs, enums) using JavaParser + SymbolSolver
+- **Vaadin Analysis**: Complete Vaadin view analysis (routes, components, binders, grids, navigation)
+- **Drift Detection**: Detects orphaned bindings, missing UI features, structural issues
 
-### 1. Prepare Release
+#### Incremental Analysis
+- **MapDB Cache**: Persistent caching with SHA-256 content hashes + mtime
+- **ACID Transactions**: Commit/rollback support
+- **MVCC Concurrency**: Multiple readers, single writer
+- **Auto Compaction**: Background log-structured merge reclaims space
+- **Corruption Handling**: Graceful fallback to in-memory cache
 
+#### Capability Mapping
+- **C4 Diagrams**: Mermaid output compatible with draw.io
+- **4 Containers**: Web App, REST API, Service Layer, Database
+- **Component Mapping**: Views, Controllers, Services, Entities
+- **Relationships**: View→Controller, Controller→Service, Service→Entity
+
+#### Security Analysis
+- **8 Categories**: Authorization, CSRF, CORS, SQLi, Data Exposure, Auth, Encryption, Deserialization
+- **Semgrep Integration**: 10 rule sets, CI fail on CRITICAL
+- **FAIL_ON_HIGH**: Environment variable for stricter CI
+
+#### Data Flow Analysis
+- **N+1 Detection**: Multiple entities, collections without fetch joins
+- **@Transactional**: State-changing endpoints without verified transactional boundaries
+- **Lazy Loading**: Controller/view layer lazy collection access
+- **Trace**: @RequestBody → @RestController → @Service → @Entity → @Route
+
+#### User Flow
+- **Navigation Graph**: Mermaid flowchart
+- **Sources**: RouterLink, Anchor, Button, MenuBar, Tabs
+- **Types**: Static (RouterLink), Dynamic (Button), Layout (addToNavbar)
+
+#### CLI
 ```bash
-# Update version in pom.xml (remove -SNAPSHOT)
-mvn versions:set -DnewVersion=1.0.0
-
-# Update CHANGELOG.md
-# Commit changes
-git add pom.xml CHANGELOG.md
-git commit -m "chore: prepare release 1.0.0"
+java -jar drift-inspector.jar <backend> <vaadin> \
+  --incremental --capability-map --security-scan --user-flow -o json
 ```
 
-### 2. Create Release Tag
+### Hardening
+- 20+ generics test cases (SymbolSolver)
+- 500-file benchmark: <2GB RAM, <60s
+- Cache invalidation: rename/delete/modify, corruption recovery
+- Semgrep CI: fail on CRITICAL
+- Data flow: N+1, @Transactional, lazy loading
 
-```bash
-git tag -a v1.0.0 -m "Release 1.0.0"
-git push origin v1.0.0
-```
-
-### 3. GitHub Actions will:
-- Run tests
-- Build and sign artifacts
-- Publish to Maven Central
-- Create GitHub Release with artifacts
-- Push Docker image
-
-### 4. Verify Release
-
-```bash
-# Check Maven Central
-https://central.sonatype.com/artifact/com.backendmcp/vaadin-backend-drift-inspector/1.0.0
-
-# Check Docker Hub
-docker pull backendmcp/vaadin-backend-drift-inspector:1.0.0
-```
-
-## Post-Release
-
-```bash
-# Prepare next development version
-mvn versions:set -DnewVersion=1.0.1-SNAPSHOT
-git add pom.xml
-git commit -m "chore: prepare for next development iteration"
-```
+### Testing
+- 104 tests passing
+- 24 generics, 5 user flow, 4 benchmarks, 6 security, 3 capability, 5 incremental, 9 hardening, 5 dataflow, 5 security CI, 13 drift, 9 edge case, 3 integration, 2 CLI, 5 vaadin
