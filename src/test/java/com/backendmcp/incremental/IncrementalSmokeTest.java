@@ -2,7 +2,7 @@ package com.backendmcp.incremental;
 
 import com.backendmcp.config.DriftInspectorConfig;
 import com.backendmcp.drift.DriftDetector;
-import com.backendmcp.drift.DriftReport;
+import com.backendmcp.model.DriftReport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -23,7 +23,7 @@ class IncrementalSmokeTest {
 
         Files.writeString(backendDir.resolve("User.java"), """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import lombok.Data;
             @Entity @Data
             public class User { @Id @GeneratedValue private Long id; private String name; }
@@ -56,7 +56,7 @@ class IncrementalSmokeTest {
 
         Files.writeString(backendDir.resolve("User.java"), """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import lombok.Data;
             @Entity @Data
             public class User { @Id @GeneratedValue private Long id; private String name; }
@@ -89,7 +89,7 @@ class IncrementalSmokeTest {
 
         Files.writeString(backendDir.resolve("User.java"), """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import lombok.Data;
             @Entity @Data
             public class User { @Id @GeneratedValue private Long id; private String name; }
@@ -109,7 +109,7 @@ class IncrementalSmokeTest {
 
             Files.writeString(backendDir.resolve("User.java"), """
                 package test;
-                import jakarta.persistence*;
+                import jakarta.persistence.*;
                 import lombok.Data;
                 @Entity @Data
                 public class User { @Id @GeneratedValue private Long id; private String name; private String email; }
@@ -148,7 +148,7 @@ class IncrementalSmokeTest {
 
         Files.writeString(backendDir.resolve("User.java"), """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import lombok.Data;
             @Entity @Data
             public class User { @Id @GeneratedValue private Long id; private String name; }

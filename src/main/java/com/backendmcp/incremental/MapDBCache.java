@@ -33,15 +33,25 @@ public class MapDBCache implements AutoCloseable {
                 .keySerializer(Serializer.STRING)
                 .valueSerializer(Serializer.JAVA)
                 .createOrOpen();
-        } catch (Exception e) {
-            System.err.println("MapDB database corrupted, will use fallback: " + e.getMessage());
-            if (database != null) {
-                try { database.close(); } catch (Exception ignored) {}
-            }
+        } catch (Throwable e) {
+            handleConstructorException(e, database);
         }
 
         this.db = database;
         this.cache = map;
+    }
+
+    protected void handleConstructorException(Throwable e, DB database) {
+        System.err.println("MapDB database corrupted, will use fallback: " + e.getMessage());
+        if (database != null) {
+            try { database.close(); } catch (Exception ignored) {
+                handleCloseException(ignored);
+            }
+        }
+    }
+
+    protected void handleCloseException(Throwable ignored) {
+        // Ignore close failures
     }
 
     public boolean isCorrupted() {
@@ -77,18 +87,26 @@ public class MapDBCache implements AutoCloseable {
         if (corrupted || db == null) return;
         try {
             db.commit();
-        } catch (Exception e) {
-            System.err.println("MapDB commit failed: " + e.getMessage());
+        } catch (Throwable e) {
+            handleCommitException(e);
         }
+    }
+
+    protected void handleCommitException(Throwable e) {
+        System.err.println("MapDB commit failed: " + e.getMessage());
     }
 
     public void rollback() {
         if (corrupted || db == null) return;
         try {
             db.rollback();
-        } catch (Exception e) {
-            System.err.println("MapDB rollback failed: " + e.getMessage());
+        } catch (Throwable e) {
+            handleRollbackException(e);
         }
+    }
+
+    protected void handleRollbackException(Throwable e) {
+        System.err.println("MapDB rollback failed: " + e.getMessage());
     }
 
     @Override
@@ -96,8 +114,8 @@ public class MapDBCache implements AutoCloseable {
         if (db != null) {
             try {
                 db.close();
-            } catch (Exception e) {
-                System.err.println("MapDB close failed: " + e.getMessage());
+            } catch (Throwable e) {
+                handleCloseException(e);
             }
         }
     }

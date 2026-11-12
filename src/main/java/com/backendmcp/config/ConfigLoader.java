@@ -10,16 +10,66 @@ import java.util.*;
 
 public class ConfigLoader {
 
+    ConfigLoader() {
+        // Package-private constructor for testing
+    }
+
+    private static final ObjectMapper YAML_MAPPER = new ObjectMapper(new YAMLFactory());
+    private static final Set<String> VALID_SEVERITIES = Set.of("LOW", "MEDIUM", "HIGH", "CRITICAL");
+    private static final Set<String> VALID_FORMATS = Set.of("JSON", "TEXT", "MERMAID");
+
     public static DriftInspectorConfig load(Path configFile) {
         if (configFile == null || !Files.exists(configFile)) {
             return DriftInspectorConfig.defaults();
         }
         
         try {
-            ObjectMapper mapper = new ObjectMapper(new YAMLFactory());
-            return mapper.readValue(Files.readAllBytes(configFile), DriftInspectorConfig.class);
+            DriftInspectorConfig config = YAML_MAPPER.readValue(Files.readAllBytes(configFile), DriftInspectorConfig.class);
+            validate(config, configFile);
+            return config;
         } catch (IOException e) {
             throw new RuntimeException("Failed to load config from " + configFile, e);
+        }
+    }
+
+    private static void validate(DriftInspectorConfig config, Path configFile) {
+        List<String> errors = new ArrayList<>();
+        
+        // Validate severity values
+        validateSeverity(config.severity.ENTITY_FIELD, "ENTITY_FIELD", errors);
+        validateSeverity(config.severity.ORPHANED_BINDING, "ORPHANED_BINDING", errors);
+        validateSeverity(config.severity.SERVICE_METHOD, "SERVICE_METHOD", errors);
+        validateSeverity(config.severity.CONTROLLER_ENDPOINT, "CONTROLLER_ENDPOINT", errors);
+        
+        // Validate output format
+        if (!VALID_FORMATS.contains(config.output.format.toUpperCase())) {
+            errors.add("output.format must be one of: " + VALID_FORMATS);
+        }
+        
+        // Validate annotation class name if enabled
+        if (config.annotation.enabled && (config.annotation.className == null || config.annotation.className.isBlank())) {
+            errors.add("annotation.className is required when annotation.enabled is true");
+        }
+        
+        if (!errors.isEmpty()) {
+            StringBuilder sb = new StringBuilder("Config validation failed for ").append(configFile).append(":\n");
+            for (String error : errors) {
+                sb.append("  - ").append(error).append("\n");
+            }
+            throw new IllegalArgumentException(sb.toString());
+        }
+        
+        // Normalize values only after validation passes
+        config.severity.ENTITY_FIELD = config.severity.ENTITY_FIELD.toUpperCase();
+        config.severity.ORPHANED_BINDING = config.severity.ORPHANED_BINDING.toUpperCase();
+        config.severity.SERVICE_METHOD = config.severity.SERVICE_METHOD.toUpperCase();
+        config.severity.CONTROLLER_ENDPOINT = config.severity.CONTROLLER_ENDPOINT.toUpperCase();
+        config.output.format = config.output.format.toUpperCase();
+    }
+    
+    private static void validateSeverity(String value, String fieldName, List<String> errors) {
+        if (value == null || !VALID_SEVERITIES.contains(value.toUpperCase())) {
+            errors.add(fieldName + " must be one of: " + VALID_SEVERITIES);
         }
     }
 }

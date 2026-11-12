@@ -2,7 +2,7 @@ package com.backendmcp.drift;
 
 import com.backendmcp.config.DriftInspectorConfig;
 import com.backendmcp.drift.DriftDetector;
-import com.backendmcp.drift.DriftReport;
+import com.backendmcp.model.DriftReport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -41,7 +41,7 @@ class EdgeCaseSmokeTest {
         Files.createSymbolicLink(symlink, tempDir.resolve("backend/User.java").toAbsolutePath());
         
         com.backendmcp.drift.DriftDetector detector = new com.backendmcp.drift.DriftDetector(com.backendmcp.config.DriftInspectorConfig.defaults());
-        com.backendmcp.drift.DriftReport report = detector.detect(tempDir.resolve("backend"), tempDir.resolve("vaadin"));
+        com.backendmcp.model.DriftReport report = detector.detect(tempDir.resolve("backend"), tempDir.resolve("vaadin"));
         
         assertEquals(0, report.orphanedVaadinBindings().size());
     }
@@ -59,7 +59,7 @@ class EdgeCaseSmokeTest {
         Files.writeString(vaadinDir.resolve("README.md"), "# Test");
         
         com.backendmcp.drift.DriftDetector detector = new com.backendmcp.drift.DriftDetector(com.backendmcp.config.DriftInspectorConfig.defaults());
-        com.backendmcp.drift.DriftReport report = detector.detect(tempDir.resolve("backend"), tempDir.resolve("vaadin"));
+        com.backendmcp.model.DriftReport report = detector.detect(tempDir.resolve("backend"), tempDir.resolve("vaadin"));
         
         assertEquals(0, report.orphanedVaadinBindings().size());
     }
@@ -91,9 +91,9 @@ class EdgeCaseSmokeTest {
         Files.writeString(vaadinDir.resolve("com/example/deep/nested/view/DeepView.java"), vaadinCode);
         
         com.backendmcp.drift.DriftDetector detector = new com.backendmcp.drift.DriftDetector(com.backendmcp.config.DriftInspectorConfig.defaults());
-        com.backendmcp.drift.DriftReport report = detector.detect(tempDir.resolve("backend"), tempDir.resolve("vaadin"));
+        com.backendmcp.model.DriftReport report = detector.detect(tempDir.resolve("backend"), tempDir.resolve("vaadin"));
         
         assertEquals(1, report.missingUiForBackendFeatures().size());
-        assertEquals("/api/deep", report.missingUiForBackendFeatures().get(0).endpoint());
+        assertEquals("GET /api/deep", report.missingUiForBackendFeatures().get(0).getEndpoint());
     }
 }

@@ -39,7 +39,7 @@ class VaadinComponentSmokeTest {
         
         assertEquals(1, model.views().size());
         assertTrue(model.views().get(0).viewClass().contains("MainView"));
-        assertEquals("main", model.views().get(0).routePath());
+        assertEquals("/main", model.views().get(0).routePath());
     }
 
     @Test
@@ -133,7 +133,7 @@ class VaadinComponentSmokeTest {
         NavigationReport report = navAnalyzer.analyze(tempDir);
         
         assertEquals(1, report.getTotalPages());
-        assertTrue(report.getPages().get(0).hasResponsiveLayout());
+        assertTrue(report.pages().get(0).hasResponsiveLayout());
     }
 
     @Test

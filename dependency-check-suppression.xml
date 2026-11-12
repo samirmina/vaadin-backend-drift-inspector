@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-check.1.0.xsd">
+    <!-- Example suppression - remove or customize as needed -->
+    <!--
+    <suppress>
+        <notes>Reason for suppression</notes>
+        <packageUrl regex="true">pkg:maven/com.example/vulnerable-lib@1.0.0</packageUrl>
+        <cve>CVE-2023-12345</cve>
+    </suppress>
+    -->
+</suppressions>

@@ -3,6 +3,7 @@ package com.backendmcp.dataflow;
 import com.backendmcp.backend.BackendAnalyzer;
 import com.backendmcp.backend.BackendModel;
 import com.backendmcp.backend.ControllerEndpoint;
+import com.backendmcp.backend.RepositoryMethod;
 import com.backendmcp.backend.ServiceMethod;
 import com.backendmcp.backend.EntityField;
 import com.backendmcp.vaadin.VaadinAnalyzer;
@@ -19,11 +20,19 @@ public class DataFlowAnalyzer {
 
     private final BackendAnalyzer backendAnalyzer;
     private final VaadinAnalyzer vaadinAnalyzer;
+    private final TaintTracker taintTracker;
+    private final SpelResolver spelResolver;
+    private final RepositoryQueryDeriver repositoryQueryDeriver;
+    private final TransactionalBoundaryAnalyzer transactionalBoundaryAnalyzer;
     private static final Pattern GENERIC_PATTERN = Pattern.compile("<([^<>]+)>");
 
     public DataFlowAnalyzer(Path backendRoot, Path vaadinRoot) {
         this.backendAnalyzer = new BackendAnalyzer(backendRoot);
         this.vaadinAnalyzer = new VaadinAnalyzer();
+        this.taintTracker = new TaintTrackerImpl();
+        this.spelResolver = new SpelResolverImpl();
+        this.repositoryQueryDeriver = new RepositoryQueryDeriverImpl();
+        this.transactionalBoundaryAnalyzer = new TransactionalBoundaryAnalyzerImpl();
     }
 
     public DataFlowReport analyze(Path backendRoot, Path vaadinRoot) {
@@ -33,6 +42,13 @@ public class DataFlowAnalyzer {
         List<DataFlowTrace> traces = new ArrayList<>();
         List<DataFlowIssue> issues = new ArrayList<>();
 
+        // Run new analyses
+        List<TaintPath> taintPaths = taintTracker.trace(backendModel);
+        List<SpelExpression> spelExpressions = spelResolver.resolve(backendModel);
+        List<RepositoryQuery> repositoryQueries = repositoryQueryDeriver.derive(backendModel);
+        List<TransactionalBoundary> transactionalBoundaries = transactionalBoundaryAnalyzer.analyze(backendModel);
+
+        // Enhance traces with new analysis data
         for (ControllerEndpoint endpoint : backendModel.endpoints()) {
             DataFlowTrace trace = new DataFlowTrace();
             trace.setEndpointPath(endpoint.path());
@@ -51,18 +67,186 @@ public class DataFlowAnalyzer {
 
             trace.setEntities(findRelatedEntities(endpoint, backendModel));
 
-            checkNPlusOne(trace, issues);
-            checkMissingTransactional(trace, issues);
+            checkNPlusOne(trace, issues, repositoryQueries);
+            checkMissingTransactional(trace, issues, transactionalBoundaries);
             checkLazyLoading(trace, issues);
+            checkTaintTracking(trace, issues, taintPaths);
+            checkSpelExpressions(trace, issues, spelExpressions);
+            checkRepositoryQueries(trace, issues, repositoryQueries);
+            checkTransactionalBoundaries(trace, issues, transactionalBoundaries, backendModel);
 
             traces.add(trace);
         }
 
         for (VaadinView view : vaadinModel.views()) {
-            checkViewLazyLoading(view, backendModel, issues);
+            checkViewLazyLoading(view, vaadinModel, issues);
         }
 
+        // Add summary issues from new analyses
+        addAnalysisSummaries(issues, taintPaths, spelExpressions, repositoryQueries, transactionalBoundaries);
+
         return new DataFlowReport(traces, issues);
+    }
+
+    private void checkTaintTracking(DataFlowTrace trace, List<DataFlowIssue> issues, List<TaintPath> taintPaths) {
+        // Check for taint paths that end in SQL sinks without sanitization
+        for (TaintPath path : taintPaths) {
+            if (path.sink().kind() == TaintSink.SinkKind.SQL_FRAGMENT || 
+                path.sink().kind() == TaintSink.SinkKind.NATIVE_QUERY ||
+                path.sink().kind() == TaintSink.SinkKind.JPA_QUERY_METHOD) {
+                
+                boolean hasSanitization = path.steps().stream().anyMatch(TaintPath.TaintStep::isSanitized);
+                if (!hasSanitization) {
+                    issues.add(new DataFlowIssue(
+                        DataFlowIssueType.TAINT_TRACKING,
+                        DataFlowSeverity.HIGH,
+                        trace.getEndpointPath(),
+                        "Unsanitized data flow from " + path.source().origin() + " to " + path.sink().kind(),
+                        "Ensure proper input validation and parameterized queries"
+                    ));
+                }
+            }
+        }
+    }
+
+    private void checkSpelExpressions(DataFlowTrace trace, List<DataFlowIssue> issues, List<SpelExpression> spelExpressions) {
+        for (SpelExpression spel : spelExpressions) {
+            if (!spel.isResolvable()) {
+                issues.add(new DataFlowIssue(
+                    DataFlowIssueType.SPEL_UNRESOLVABLE,
+                    DataFlowSeverity.MEDIUM,
+                    spel.location(),
+                    "Unresolvable SpEL expression: " + spel.rawExpression() + " - " + spel.resolutionError(),
+                    "Verify bean references and type resolution in SpEL expressions"
+                ));
+            }
+            
+            for (SpelExpression.SpelReference ref : spel.references()) {
+                if (!ref.isResolvable()) {
+                    issues.add(new DataFlowIssue(
+                        DataFlowIssueType.SPEL_UNRESOLVABLE,
+                        DataFlowSeverity.MEDIUM,
+                        spel.location(),
+                        "Unresolvable SpEL reference: " + ref.reference() + " (" + ref.kind() + ")",
+                        "Ensure referenced beans/types exist and are accessible"
+                    ));
+                }
+            }
+        }
+    }
+
+    private void checkRepositoryQueries(DataFlowTrace trace, List<DataFlowIssue> issues, List<RepositoryQuery> queries) {
+        for (RepositoryQuery query : queries) {
+            if (query.complexity() == RepositoryQuery.QueryComplexity.POTENTIALLY_N_PLUS_ONE) {
+                issues.add(new DataFlowIssue(
+                    DataFlowIssueType.N_PLUS_ONE,
+                    DataFlowSeverity.HIGH,
+                    trace.getEndpointPath(),
+                    "Repository method '" + query.methodName() + "' may cause N+1 queries",
+                    "Use @EntityGraph or JOIN FETCH to load related entities"
+                ));
+            }
+            
+            if (query.isModifying() && !query.parameters().isEmpty()) {
+                issues.add(new DataFlowIssue(
+                    DataFlowIssueType.MISSING_TRANSACTIONAL,
+                    DataFlowSeverity.HIGH,
+                    query.repositoryInterface() + "." + query.methodName(),
+                    "Modifying query '" + query.methodName() + "' should be executed within @Transactional",
+                    "Ensure @Transactional is present on calling service method"
+                ));
+            }
+        }
+    }
+
+    private void checkTransactionalBoundaries(DataFlowTrace trace, List<DataFlowIssue> issues, List<TransactionalBoundary> boundaries, BackendModel backendModel) {
+        // Check if controller method is within a transactional boundary
+        if (trace.getHttpMethod().matches("POST|PUT|DELETE|PATCH")) {
+            String controllerClass = trace.getControllerClass();
+            String controllerMethod = trace.getControllerMethod();
+            String serviceClass = trace.getServiceClass();
+            String serviceMethod = trace.getServiceMethod();
+            
+            if (serviceClass != null && serviceMethod != null) {
+                boolean withinBoundary = transactionalBoundaryAnalyzer.isWithinTransactionalBoundary(
+                    controllerClass, controllerMethod, serviceClass, serviceMethod, backendModel);
+                
+                if (!withinBoundary) {
+                    issues.add(new DataFlowIssue(
+                        DataFlowIssueType.MISSING_TRANSACTIONAL,
+                        DataFlowSeverity.HIGH,
+                        trace.getEndpointPath(),
+                        "State-changing endpoint " + trace.getHttpMethod() + " " + trace.getEndpointPath() + 
+                        " calls service method '" + serviceMethod + "' without verified transactional boundary",
+                        "Add @Transactional to service method or ensure Spring @Transactional propagation"
+                    ));
+                }
+            }
+        }
+        
+        // Check for unprotected state-changing operations
+        List<String> unprotected = transactionalBoundaryAnalyzer.findUnprotectedStateChangingOperations(backendModel);
+        for (String unprotectedOp : unprotected) {
+            issues.add(new DataFlowIssue(
+                DataFlowIssueType.MISSING_TRANSACTIONAL,
+                DataFlowSeverity.CRITICAL,
+                unprotectedOp,
+                "State-changing operation without transactional protection",
+                "Add @Transactional annotation to service method"
+            ));
+        }
+    }
+
+    private void addAnalysisSummaries(List<DataFlowIssue> issues, List<TaintPath> taintPaths, 
+                                      List<SpelExpression> spelExpressions, List<RepositoryQuery> queries,
+                                      List<TransactionalBoundary> boundaries) {
+        long taintCount = taintPaths.size();
+        long spelCount = spelExpressions.size();
+        long queryCount = queries.size();
+        long boundaryCount = boundaries.size();
+        
+        if (taintCount > 0) {
+            issues.add(new DataFlowIssue(
+                DataFlowIssueType.TAINT_TRACKING,
+                DataFlowSeverity.INFO,
+                "Analysis Summary",
+                "Found " + taintCount + " taint paths from controller parameters to repository queries",
+                "Review taint paths for potential security vulnerabilities"
+            ));
+        }
+        
+        if (spelCount > 0) {
+            long unresolvable = spelExpressions.stream().filter(s -> !s.isResolvable()).count();
+            issues.add(new DataFlowIssue(
+                DataFlowIssueType.SPEL_UNRESOLVABLE,
+                unresolvable > 0 ? DataFlowSeverity.MEDIUM : DataFlowSeverity.INFO,
+                "Analysis Summary",
+                "Found " + spelCount + " SpEL expressions (" + unresolvable + " unresolvable)",
+                "Verify all SpEL expressions resolve correctly"
+            ));
+        }
+        
+        if (queryCount > 0) {
+            long complex = queries.stream().filter(q -> q.complexity() == RepositoryQuery.QueryComplexity.COMPLEX).count();
+            issues.add(new DataFlowIssue(
+                DataFlowIssueType.REPOSITORY_QUERY_COMPLEXITY,
+                complex > 0 ? DataFlowSeverity.MEDIUM : DataFlowSeverity.INFO,
+                "Analysis Summary",
+                "Analyzed " + queryCount + " repository queries (" + complex + " complex)",
+                "Review complex queries for performance optimization"
+            ));
+        }
+        
+        if (boundaryCount > 0) {
+            long transactional = boundaries.stream().filter(TransactionalBoundary::hasTransactional).count();
+            issues.add(new DataFlowIssue(
+                DataFlowIssueType.TRANSACTIONAL_BOUNDARY,
+                DataFlowSeverity.INFO,
+                "Analysis Summary",
+                "Analyzed " + boundaryCount + " transactional boundaries (" + transactional + " transactional)",
+                "Verify transactional boundaries cover all state-changing operations"
+            ));
+        }
     }
 
     private String findServiceMethod(List<ServiceMethod> services, String serviceClass, String controllerMethod) {
@@ -86,17 +270,31 @@ public class DataFlowAnalyzer {
         for (String paramType : endpoint.parameterTypes()) {
             extractEntitiesFromType(paramType, entities);
         }
+        
+        // Match service methods by checking if serviceCalled field name corresponds to service class
+        String serviceCalledLower = endpoint.serviceCalled() != null ? endpoint.serviceCalled().toLowerCase() : "";
         for (ServiceMethod svc : model.serviceMethods()) {
-            if (svc.serviceClass().equals(endpoint.serviceCalled()) || 
-                endpoint.serviceCalled().contains(svc.serviceClass())) {
+            // Get simple class name from fully qualified name
+            String svcSimpleClass = svc.serviceClass();
+            int lastDot = svcSimpleClass.lastIndexOf('.');
+            if (lastDot >= 0) {
+                svcSimpleClass = svcSimpleClass.substring(lastDot + 1);
+            }
+            String svcClassLower = svcSimpleClass.toLowerCase();
+            String svcClassWithoutService = svcClassLower.replace("service", "");
+            boolean matches = svcClassLower.equals(serviceCalledLower) 
+                || serviceCalledLower.contains(svcClassLower)
+                || (svcClassWithoutService.length() > 2 && serviceCalledLower.contains(svcClassWithoutService));
+            if (matches) {
                 String methodName = svc.methodName().toLowerCase();
                 if (methodName.contains("find") || methodName.contains("get") 
                     || methodName.contains("save") || methodName.contains("create")
                     || methodName.contains("update") || methodName.contains("delete")) {
-                    String svcName = svc.serviceClass().replace("Service", "");
+                    String svcName = svcSimpleClass.replace("Service", "");
                     entities.add(svcName);
                 }
             }
+        }
         for (EntityField ef : model.entityFields()) {
             String fieldType = ef.fieldType();
             if (fieldType.contains(endpoint.controllerClass().replace("Controller", ""))) {
@@ -125,7 +323,7 @@ public class DataFlowAnalyzer {
         }
     }
 
-    private void checkNPlusOne(DataFlowTrace trace, List<DataFlowIssue> issues) {
+    private void checkNPlusOne(DataFlowTrace trace, List<DataFlowIssue> issues, List<RepositoryQuery> queries) {
         if (trace.getEntities().size() > 1) {
             issues.add(new DataFlowIssue(
                 DataFlowIssueType.N_PLUS_ONE,
@@ -135,18 +333,21 @@ public class DataFlowAnalyzer {
                 "Use @EntityGraph or JOIN FETCH to load related entities in single query"
             ));
         }
-        if (trace.getServiceClass() != null && trace.getServiceClass().contains("List")) {
-            issues.add(new DataFlowIssue(
-                DataFlowIssueType.N_PLUS_ONE,
-                DataFlowSeverity.MEDIUM,
-                trace.getEndpointPath(),
-                "Potential N+1: service returns collection without fetch strategy",
-                "Use @EntityGraph(attributePaths = {...}) on repository method"
-            ));
+        // Check repository queries for N+1 potential
+        for (RepositoryQuery query : queries) {
+            if (query.complexity() == RepositoryQuery.QueryComplexity.POTENTIALLY_N_PLUS_ONE) {
+                issues.add(new DataFlowIssue(
+                    DataFlowIssueType.N_PLUS_ONE,
+                    DataFlowSeverity.MEDIUM,
+                    trace.getEndpointPath(),
+                    "Repository method '" + query.methodName() + "' may cause N+1 queries",
+                    "Use @EntityGraph or JOIN FETCH to load related entities"
+                ));
+            }
         }
     }
 
-    private void checkMissingTransactional(DataFlowTrace trace, List<DataFlowIssue> issues) {
+    private void checkMissingTransactional(DataFlowTrace trace, List<DataFlowIssue> issues, List<TransactionalBoundary> boundaries) {
         if (trace.getHttpMethod().matches("POST|PUT|DELETE|PATCH")) {
             String methodName = trace.getServiceMethod() != null ? trace.getServiceMethod() : "";
             if (methodName.matches("(?i).*save|create|update|delete|persist|merge.*")) {
@@ -192,7 +393,7 @@ public class DataFlowAnalyzer {
         }
     }
 
-    private void checkViewLazyLoading(VaadinView view, BackendModel model, List<DataFlowIssue> issues) {
+    private void checkViewLazyLoading(VaadinView view, VaadinModel model, List<DataFlowIssue> issues) {
         if (!view.gridFields().isEmpty() || !view.binderFields().isEmpty()) {
             issues.add(new DataFlowIssue(
                 DataFlowIssueType.LAZY_LOADING,
@@ -202,13 +403,5 @@ public class DataFlowAnalyzer {
                 "Ensure service returns fully loaded DTOs or use @EntityGraph in service"
             ));
         }
-    }
-
-    private String findServiceMethod(List<ServiceMethod> services, String serviceClass, String controllerMethod) {
-        return services.stream()
-            .filter(s -> s.serviceClass().equals(serviceClass))
-            .map(ServiceMethod::methodName)
-            .findFirst()
-            .orElse(controllerMethod);
     }
 }

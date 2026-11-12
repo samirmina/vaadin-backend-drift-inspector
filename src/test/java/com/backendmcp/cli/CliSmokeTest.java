@@ -34,7 +34,7 @@ class CliSmokeTest {
             assertTrue(output.contains("--incremental"));
             assertTrue(output.contains("--capability-map"));
             assertTrue(output.contains("--security-scan"));
-            assertTrue(output.contains("--user-flow"));
+            assertTrue(output.contains("--navigation"));
         } finally {
             System.setOut(originalOut);
         }

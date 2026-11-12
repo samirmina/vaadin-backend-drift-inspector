@@ -26,6 +26,10 @@ public class CapabilityMapAnalyzer {
     public CapabilityMapReport analyze(Path backendRoot, Path vaadinRoot) {
         BackendModel backendModel = backendAnalyzer.analyze(backendRoot);
         VaadinModel vaadinModel = vaadinAnalyzer.analyze(vaadinRoot);
+        return analyze(backendModel, vaadinModel);
+    }
+
+    public CapabilityMapReport analyze(BackendModel backendModel, VaadinModel vaadinModel) {
 
         List<C4Container> containers = new ArrayList<>();
         List<C4Component> components = new ArrayList<>();
@@ -71,6 +75,22 @@ public class CapabilityMapAnalyzer {
                     "Table: " + entity.entityClass().toLowerCase(), "db"));
             components.add(comp);
         }
+
+        buildRelationships(backendModel, vaadinModel, viewComponents, controllerComponents, 
+            serviceComponents, entityComponents, relationships);
+
+        return deduplicateAndReport(containers, components, relationships);
+    }
+
+    // Shared relationship building logic for both analyze methods
+    private void buildRelationships(
+            BackendModel backendModel,
+            VaadinModel vaadinModel,
+            Map<String, C4Component> viewComponents,
+            Map<String, C4Component> controllerComponents,
+            Map<String, C4Component> serviceComponents,
+            Map<String, C4Component> entityComponents,
+            List<C4Relationship> relationships) {
 
         for (ControllerEndpoint endpoint : backendModel.endpoints()) {
             C4Component ctrlComp = controllerComponents.get("ctrl_" + sanitizeId(endpoint.controllerClass()));
@@ -145,14 +165,47 @@ public class CapabilityMapAnalyzer {
                 }
             }
         }
+    }
 
-        List<C4Container> containers = List.of(
-            new C4Container("web", "Web Application", "Vaadin Frontend", "User-facing web UI"),
-            new C4Container("api", "REST API", "Spring Boot", "Backend REST endpoints"),
-            new C4Container("service", "Service Layer", "Spring Services", "Business logic"),
-            new C4Container("db", "Database", "PostgreSQL", "Persistent storage")
-        );
+    private String sanitizeId(String name) {
+        return name.replace(".", "_").replace("-", "_").replace("$", "_");
+    }
 
+    // Package-private for testing: allows injecting custom component maps
+    CapabilityMapReport analyzeWithComponents(
+            BackendModel backendModel,
+            VaadinModel vaadinModel,
+            Map<String, C4Component> viewComponents,
+            Map<String, C4Component> controllerComponents,
+            Map<String, C4Component> serviceComponents,
+            Map<String, C4Component> entityComponents) {
+        
+        List<C4Container> containers = new ArrayList<>();
+        List<C4Component> components = new ArrayList<>();
+        List<C4Relationship> relationships = new ArrayList<>();
+
+        containers.add(new C4Container("web", "Web Application", "Vaadin Frontend", "User-facing web UI"));
+        containers.add(new C4Container("api", "REST API", "Spring Boot", "Backend REST endpoints"));
+        containers.add(new C4Container("service", "Service Layer", "Spring Services", "Business logic"));
+        containers.add(new C4Container("db", "Database", "PostgreSQL", "Persistent storage"));
+
+        components.addAll(viewComponents.values());
+        components.addAll(controllerComponents.values());
+        components.addAll(serviceComponents.values());
+        components.addAll(entityComponents.values());
+
+        buildRelationships(backendModel, vaadinModel, viewComponents, controllerComponents, 
+            serviceComponents, entityComponents, relationships);
+
+        return deduplicateAndReport(containers, components, relationships);
+    }
+
+    // Package-private for testing: allows injecting pre-built component/relationship lists with duplicates
+    CapabilityMapReport deduplicateAndReport(
+            List<C4Container> containers,
+            List<C4Component> components,
+            List<C4Relationship> relationships) {
+        
         List<C4Component> uniqueComponents = components.stream()
             .collect(Collectors.toMap(C4Component::id, c -> c, (a, b) -> a))
             .values().stream().toList();
@@ -162,10 +215,6 @@ public class CapabilityMapAnalyzer {
             .values().stream().toList();
 
         return new CapabilityMapReport(containers, uniqueComponents, uniqueRelationships);
-    }
-
-    private String sanitizeId(String name) {
-        return name.replace(".", "_").replace("-", "_").replace("$", "_");
     }
 
     public String toC4Mermaid(CapabilityMapReport report) {

@@ -641,7 +641,7 @@ class VaadinAnalyzerCoverageTest {
         assertThat(model.views().get(0).injectedServices()).containsExactly("UserService");
     }
 
-    @Test
+@Test
     void analyze_viewWithInjectParameterOnConstructor_extractsService() throws IOException {
         // Test @Inject on constructor parameter without @Inject on constructor (line 96)
         writeFile("InjectParamView.java", """
@@ -653,10 +653,375 @@ class VaadinAnalyzerCoverageTest {
                 public InjectParamView(@Inject UserService service) {}
             }
             """);
-
+        
         VaadinModel model = analyzer.analyze(tempDir);
         
         assertThat(model.views()).hasSize(1);
         assertThat(model.views().get(0).injectedServices()).containsExactly("UserService");
+    }
+
+    // ===== Additional tests for remaining uncovered branches =====
+
+    @Test
+    void analyze_viewWithRolesAllowedSecurityAnnotation_extractsRoles() throws IOException {
+        // Test RolesAllowed branch (lines 134-137, extractRolesAllowed lines 145-168)
+        writeFile("RolesAllowedView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import jakarta.annotation.security.RolesAllowed;
+            @Route("roles")
+            @RolesAllowed({"ADMIN", "USER"})
+            public class RolesAllowedView extends VerticalLayout {}
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.views()).hasSize(1);
+        assertThat(model.views().get(0).securityAnnotations()).contains("RolesAllowed");
+        assertThat(model.views().get(0).rolesAllowed()).containsExactly("ADMIN", "USER");
+    }
+
+    @Test
+    void analyze_viewWithRolesAllowedSingleValue_extractsRoles() throws IOException {
+        // Test RolesAllowed single value branch (lines 159-166)
+        writeFile("RolesAllowedSingleView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import jakarta.annotation.security.RolesAllowed;
+            @Route("roles-single")
+            @RolesAllowed("ADMIN")
+            public class RolesAllowedSingleView extends VerticalLayout {}
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.views()).hasSize(1);
+        assertThat(model.views().get(0).securityAnnotations()).contains("RolesAllowed");
+        assertThat(model.views().get(0).rolesAllowed()).containsExactly("ADMIN");
+    }
+
+    @Test
+    void analyze_viewWithAnonymousAllowed_extractsSecurity() throws IOException {
+        // Test AnonymousAllowed branch (lines 128-130)
+        writeFile("AnonymousView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.security.AnonymousAllowed;
+            @Route("anonymous")
+            @AnonymousAllowed
+            public class AnonymousView extends VerticalLayout {}
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.views()).hasSize(1);
+        assertThat(model.views().get(0).securityAnnotations()).contains("AnonymousAllowed");
+        assertThat(model.views().get(0).anonymousAllowed()).isTrue();
+    }
+
+    @Test
+    void analyze_viewWithPermitAll_extractsSecurity() throws IOException {
+        // Test PermitAll branch (lines 131-133)
+        writeFile("PermitAllView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import jakarta.annotation.security.PermitAll;
+            @Route("permit")
+            @PermitAll
+            public class PermitAllView extends VerticalLayout {}
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.views()).hasSize(1);
+        assertThat(model.views().get(0).securityAnnotations()).contains("PermitAll");
+        assertThat(model.views().get(0).permitAll()).isTrue();
+    }
+
+    @Test
+    void analyze_viewWithMultipleSecurityAnnotations_extractsAll() throws IOException {
+        // Test multiple security annotations
+        writeFile("MultiSecurityView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.security.AnonymousAllowed;
+            import jakarta.annotation.security.PermitAll;
+            import jakarta.annotation.security.RolesAllowed;
+            @Route("multi")
+            @AnonymousAllowed
+            @PermitAll
+            @RolesAllowed("USER")
+            public class MultiSecurityView extends VerticalLayout {}
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.views()).hasSize(1);
+        assertThat(model.views().get(0).securityAnnotations()).contains("AnonymousAllowed", "PermitAll", "RolesAllowed");
+        assertThat(model.views().get(0).anonymousAllowed()).isTrue();
+        assertThat(model.views().get(0).permitAll()).isTrue();
+        assertThat(model.views().get(0).rolesAllowed()).containsExactly("USER");
+    }
+
+    @Test
+    void analyze_binderWithLambdaBinding_extractsValueProvider() throws IOException {
+        // Test LambdaExpr branch in extractBinderBinding (line 208-209)
+        writeFile("BinderLambdaView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.data.binder.Binder;
+            @Route("binder-lambda")
+            public class BinderLambdaView extends VerticalLayout {
+                private Binder<User> binder = new Binder<>(User.class);
+                public BinderLambdaView() {
+                    binder.bind(user -> user.getName());
+                }
+            }
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.binders()).hasSize(1);
+    }
+
+    @Test
+    void analyze_binderWithMethodReferenceBinding_extractsMethodReference() throws IOException {
+        // Test MethodReferenceExpr branch in extractBinderBinding (lines 211-213)
+        writeFile("BinderMethodRefView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.data.binder.Binder;
+            @Route("binder-methodref")
+            public class BinderMethodRefView extends VerticalLayout {
+                private Binder<User> binder = new Binder<>(User.class);
+                public BinderMethodRefView() {
+                    binder.bind(User::getName);
+                }
+            }
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.binders()).hasSize(1);
+    }
+
+    @Test
+    void analyze_gridWithMethodReferenceColumn_extractsProperty() throws IOException {
+        // Test MethodReferenceExpr branch in extractGrid (lines 237-240)
+        writeFile("GridMethodRefView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.component.grid.Grid;
+            @Route("grid-methodref")
+            public class GridMethodRefView extends VerticalLayout {
+                private Grid<User> grid = new Grid<>(User.class);
+                public GridMethodRefView() {
+                    grid.addColumn(User::getName);
+                }
+            }
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.grids()).hasSize(1);
+        assertThat(model.grids().get(0).columns()).hasSize(1);
+        assertThat(model.grids().get(0).columns().get(0).property()).isEqualTo("getName");
+    }
+
+    @Test
+    void analyze_gridWithLambdaColumn_extractsLambda() throws IOException {
+        // Test LambdaExpr branch in extractGrid (lines 241-242)
+        writeFile("GridLambdaView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.component.grid.Grid;
+            @Route("grid-lambda")
+            public class GridLambdaView extends VerticalLayout {
+                private Grid<User> grid = new Grid<>(User.class);
+                public GridLambdaView() {
+                    grid.addColumn(user -> user.getName());
+                }
+            }
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.grids()).hasSize(1);
+        assertThat(model.grids().get(0).columns()).hasSize(1);
+        assertThat(model.grids().get(0).columns().get(0).valueProvider()).isEqualTo("lambda");
+    }
+
+    @Test
+    void analyze_gridWithComponentColumn_extractsComponent() throws IOException {
+        // Test addComponentColumn branch in extractGrid (line 229)
+        writeFile("GridComponentColumnView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.component.grid.Grid;
+            import com.vaadin.flow.component.button.Button;
+            @Route("grid-component")
+            public class GridComponentColumnView extends VerticalLayout {
+                private Grid<User> grid = new Grid<>(User.class);
+                public GridComponentColumnView() {
+                    grid.addComponentColumn(user -> new Button("Edit"));
+                }
+            }
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.grids()).hasSize(1);
+    }
+
+    @Test
+    void analyze_gridWithTwoArgsFirstIsMethodRefSecondIsString_extractsBoth() throws IOException {
+        // Test two args with MethodReferenceExpr and StringLiteralExpr (lines 237-253)
+        writeFile("GridTwoArgsMethodRefStringView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.component.grid.Grid;
+            @Route("grid-two-args")
+            public class GridTwoArgsMethodRefStringView extends VerticalLayout {
+                private Grid<User> grid = new Grid<>(User.class);
+                public GridTwoArgsMethodRefStringView() {
+                    grid.addColumn(User::getName, "Full Name");
+                }
+            }
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.grids()).hasSize(1);
+        assertThat(model.grids().get(0).columns()).hasSize(1);
+        assertThat(model.grids().get(0).columns().get(0).property()).isEqualTo("getName");
+        assertThat(model.grids().get(0).columns().get(0).header()).isEqualTo("Full Name");
+    }
+
+    @Test
+    void analyze_componentWithLayoutRoute_extractsExtendedType() throws IOException {
+        // Test extended types for component (lines 248-250)
+        // For Composite<VerticalLayout>, the extended type is Composite (the raw type)
+        writeFile("LayoutComponent.java", """
+            package com.example;
+            import com.vaadin.flow.component.Composite;
+            import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+            public class LayoutComponent extends Composite<VerticalLayout> {}
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.components()).hasSize(1);
+        assertThat(model.components().get(0).componentType()).isEqualTo("Composite");
+    }
+
+    @Test
+    void analyze_hasAutowiredAnnotation_onField_returnsTrue() throws ReflectiveOperationException {
+        // Test @Autowired on field (lines 332-333)
+        java.lang.reflect.Method method = VaadinAnalyzer.class.getDeclaredMethod("hasAutowiredAnnotation", com.github.javaparser.ast.body.BodyDeclaration.class);
+        method.setAccessible(true);
+        
+        com.github.javaparser.JavaParser parser = new com.github.javaparser.JavaParser();
+        var cu = parser.parse("""
+            package com.example;
+            import org.springframework.beans.factory.annotation.Autowired;
+            public class TestClass {
+                @Autowired
+                private String field;
+            }
+            """).getResult().orElseThrow();
+        
+        var clazz = cu.findFirst(com.github.javaparser.ast.body.ClassOrInterfaceDeclaration.class).orElseThrow();
+        var field = clazz.getFields().get(0);
+        
+        Boolean result = (Boolean) method.invoke(analyzer, field);
+        assertThat(result).isTrue();
+    }
+
+    @Test
+    void analyze_hasAutowiredAnnotation_onFieldWithoutAutowired_returnsFalse() throws ReflectiveOperationException {
+        // Test @Autowired check returns false (line 335)
+        java.lang.reflect.Method method = VaadinAnalyzer.class.getDeclaredMethod("hasAutowiredAnnotation", com.github.javaparser.ast.body.BodyDeclaration.class);
+        method.setAccessible(true);
+        
+        com.github.javaparser.JavaParser parser = new com.github.javaparser.JavaParser();
+        var cu = parser.parse("""
+            package com.example;
+            public class TestClass {
+                private String field;
+            }
+            """).getResult().orElseThrow();
+        
+        var clazz = cu.findFirst(com.github.javaparser.ast.body.ClassOrInterfaceDeclaration.class).orElseThrow();
+        var field = clazz.getFields().get(0);
+        
+        Boolean result = (Boolean) method.invoke(analyzer, field);
+        assertThat(result).isFalse();
+    }
+
+    @Test
+    void analyze_hasAutowiredAnnotationParameter_onParameter_returnsTrue() throws ReflectiveOperationException {
+        // Test @Autowired on parameter (lines 350-351)
+        java.lang.reflect.Method method = VaadinAnalyzer.class.getDeclaredMethod("hasAutowiredAnnotationParameter", com.github.javaparser.ast.body.Parameter.class);
+        method.setAccessible(true);
+        
+        com.github.javaparser.JavaParser parser = new com.github.javaparser.JavaParser();
+        var cu = parser.parse("""
+            package com.example;
+            import org.springframework.beans.factory.annotation.Autowired;
+            public class TestClass {
+                public TestClass(@Autowired String param) {}
+            }
+            """).getResult().orElseThrow();
+        
+        var clazz = cu.findFirst(com.github.javaparser.ast.body.ClassOrInterfaceDeclaration.class).orElseThrow();
+        var ctor = clazz.getConstructors().get(0);
+        var param = ctor.getParameters().get(0);
+        
+        Boolean result = (Boolean) method.invoke(analyzer, param);
+        assertThat(result).isTrue();
+    }
+
+    @Test
+    void analyze_hasAutowiredAnnotationParameter_onParameterWithoutAutowired_returnsFalse() throws ReflectiveOperationException {
+        // Test @Autowired on parameter returns false (line 353)
+        java.lang.reflect.Method method = VaadinAnalyzer.class.getDeclaredMethod("hasAutowiredAnnotationParameter", com.github.javaparser.ast.body.Parameter.class);
+        method.setAccessible(true);
+        
+        com.github.javaparser.JavaParser parser = new com.github.javaparser.JavaParser();
+        var cu = parser.parse("""
+            package com.example;
+            public class TestClass {
+                public TestClass(String param) {}
+            }
+            """).getResult().orElseThrow();
+        
+        var clazz = cu.findFirst(com.github.javaparser.ast.body.ClassOrInterfaceDeclaration.class).orElseThrow();
+        var ctor = clazz.getConstructors().get(0);
+        var param = ctor.getParameters().get(0);
+        
+        Boolean result = (Boolean) method.invoke(analyzer, param);
+        assertThat(result).isFalse();
+    }
+
+    @Test
+    void analyze_viewWithMultipleAutowiredFields_extractsAll() throws IOException {
+        // Test multiple @Autowired fields
+        writeFile("MultiAutowiredView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Route("multi-autowired")
+            public class MultiAutowiredView extends VerticalLayout {
+                @Autowired
+                private UserService userService;
+                @Autowired
+                private OrderService orderService;
+            }
+            """);
+        
+        VaadinModel model = analyzer.analyze(tempDir);
+        
+        assertThat(model.views()).hasSize(1);
+        assertThat(model.views().get(0).injectedServices()).containsExactlyInAnyOrder("UserService", "OrderService");
     }
 }

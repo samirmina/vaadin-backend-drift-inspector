@@ -8,7 +8,7 @@ import java.util.HashMap;
 
 public class SemgrepSecurityRunner {
 
-    private static final String[] SECURITY_RULESETS = {
+    public static final String[] SECURITY_RULESETS = {
         "spring.security",
         "java.sql-injection",
         "java.weak-crypto",
@@ -20,6 +20,19 @@ public class SemgrepSecurityRunner {
         "spring.csrf",
         "spring.cors"
     };
+
+    public static class SecurityScanException extends RuntimeException {
+        private final int exitCode;
+
+        public SecurityScanException(String message, int exitCode) {
+            super(message);
+            this.exitCode = exitCode;
+        }
+
+        public int getExitCode() {
+            return exitCode;
+        }
+    }
 
     public static SemgrepResult runSecurityScan(Path projectRoot) {
         SemgrepResult result = new SemgrepResult();
@@ -39,11 +52,23 @@ public class SemgrepSecurityRunner {
     }
 
     public static void runAndExitOnCritical(Path projectRoot) {
-        SemgrepResult result = runSecurityScan(projectRoot);
-        
+        try {
+            runAndCheckCritical(projectRoot);
+        } catch (SecurityScanException e) {
+            System.err.println(e.getMessage());
+            System.exit(e.getExitCode());
+        }
+    }
+
+    public static void runAndCheckCritical(Path projectRoot) {
+        runAndCheckCritical(projectRoot, null);
+    }
+
+    public static void runAndCheckCritical(Path projectRoot, SemgrepResult testResult) {
+        SemgrepResult result = testResult != null ? testResult : runSecurityScan(projectRoot);
+
         if (!result.isSuccess()) {
-            System.err.println("Semgrep scan failed: " + result.getError());
-            System.exit(1);
+            throw new SecurityScanException("Semgrep scan failed: " + result.getError(), 1);
         }
 
         long criticalCount = result.getFindings().stream()
@@ -61,14 +86,16 @@ public class SemgrepSecurityRunner {
         System.out.println("  HIGH: " + highCount);
 
         if (criticalCount > 0) {
-            System.err.println("BUILD FAILED: " + criticalCount + " CRITICAL security findings");
-            System.exit(1);
+            throw new SecurityScanException("BUILD FAILED: " + criticalCount + " CRITICAL security findings", 1);
         }
 
+        // Check both environment variable and system property for FAIL_ON_HIGH
         String failOnHigh = System.getenv("FAIL_ON_HIGH");
+        if (failOnHigh == null) {
+            failOnHigh = System.getProperty("FAIL_ON_HIGH");
+        }
         if ("true".equalsIgnoreCase(failOnHigh) && highCount > 0) {
-            System.err.println("BUILD FAILED: " + highCount + " HIGH security findings (FAIL_ON_HIGH=true)");
-            System.exit(1);
+            throw new SecurityScanException("BUILD FAILED: " + highCount + " HIGH security findings (FAIL_ON_HIGH=true)", 1);
         }
 
         System.out.println("Security scan passed");
@@ -111,6 +138,8 @@ public class SemgrepSecurityRunner {
         public String getMessage() { return message; }
         public void setMessage(String message) { this.message = message; }
         public String getFile() { return file; }
+        public void setFile(String file) { this.file = file; }
+        public int getLine() { return line; }
         public void setLine(int line) { this.line = line; }
         public String getCode() { return code; }
         public void setCode(String code) { this.code = code; }

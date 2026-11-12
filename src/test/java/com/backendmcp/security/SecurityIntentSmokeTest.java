@@ -88,7 +88,7 @@ class SecurityIntentSmokeTest {
         String controllerCode = """
             package com.example.controller;
             
-            import org.springframework.web.bind.annotation*;
+            import org.springframework.web.bind.annotation.*;
             
             @RestController
             @RequestMapping("/api/users")
@@ -115,7 +115,7 @@ class SecurityIntentSmokeTest {
         String controllerCode = """
             package com.example.controller;
             
-            import org.springframework.web.bind.annotation*;
+            import org.springframework.web.bind.annotation.*;
             
             @RestController
             @RequestMapping("/api/auth")
@@ -155,7 +155,7 @@ class SecurityIntentSmokeTest {
         String controllerCode = """
             package com.example.controller;
             
-            import org.springframework.web.bind.annotation*;
+            import org.springframework.web.bind.annotation.*;
             
             @RestController
             @RequestMapping("/actuator")
@@ -179,11 +179,11 @@ class SecurityIntentSmokeTest {
     }
 
     @Test
-    void testReportSummaries() throws Exception {
+    void testReportSummaries(@TempDir Path tempDir) throws Exception {
         String controllerCode = """
             package com.example.controller;
             
-            import org.springframework.web.bind.annotation*;
+            import org.springframework.web.bind.annotation.*;
             
             @RestController
             @RequestMapping("/api/users")

@@ -18,6 +18,9 @@ target/
 .drift-cache/
 *.cache
 
+# jqwik database
+.jqwik-database
+
 # Test artifacts & generated reports
 test-*.json
 debug-*.json
@@ -27,6 +30,9 @@ drift-report.json
 test-nav.json
 test-report.json
 annotation-test.json
+
+# Reports directory
+reports/
 
 # Temporary files
 *.tmp

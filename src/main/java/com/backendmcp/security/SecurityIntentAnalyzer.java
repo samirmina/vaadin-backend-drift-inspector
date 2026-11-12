@@ -271,10 +271,24 @@ public class SecurityIntentAnalyzer {
     }
 
     private boolean isExcludedPath(String path) {
-        return path != null && (path.startsWith("/actuator") || path.startsWith("/health") 
+        if (path == null) return false;
+        
+        // Check path prefixes
+        if (path.startsWith("/actuator") || path.startsWith("/health") 
             || path.startsWith("/metrics") || path.startsWith("/info")
-            || path.startsWith("/public") || path.startsWith("/login")
-            || path.startsWith("/oauth") || path.startsWith("/saml"));
+            || path.startsWith("/public")) {
+            return true;
+        }
+        
+        // Check path segments for login, oauth, saml
+        String[] segments = path.split("/");
+        for (String segment : segments) {
+            if (segment.equals("login") || segment.equals("oauth") || segment.equals("saml")) {
+                return true;
+            }
+        }
+        
+        return false;
     }
 
     private boolean isStateChangingMethod(String method) {
@@ -283,15 +297,30 @@ public class SecurityIntentAnalyzer {
     }
 
     private boolean hasAnnotation(ControllerEndpoint endpoint, String annotationName) {
-        return false;
+        // Check method and class annotations
+        boolean hasMethodOrClassAnnotation = endpoint.methodAnnotations().stream().anyMatch(a -> a.equals(annotationName))
+            || endpoint.classAnnotations().stream().anyMatch(a -> a.equals(annotationName));
+        
+        // Also check parameter annotations for authentication-related annotations
+        if (annotationName.equals("AuthenticationPrincipal") 
+            || annotationName.equals("CurrentUser")
+            || annotationName.equals("Principal")) {
+            return hasMethodOrClassAnnotation 
+                || endpoint.parameterAnnotations().stream().anyMatch(a -> a.equals(annotationName));
+        }
+        
+        return hasMethodOrClassAnnotation;
     }
 
     private boolean hasCsrfTokenInRequest(ControllerEndpoint endpoint) {
         return endpoint.parameterTypes().stream()
-            .anyMatch(p -> p.toLowerCase().contains("csrf") || p.toLowerCase().contains("token"));
+            .anyMatch(p -> p.toLowerCase().contains("csrf") || p.toLowerCase().contains("token"))
+            || endpoint.parameterAnnotations().stream()
+                .anyMatch(a -> a.toLowerCase().contains("csrf") || a.toLowerCase().contains("token"));
     }
 
     private boolean isOverlyPermissiveCors(ControllerEndpoint endpoint) {
-        return false;
+        return endpoint.methodAnnotations().stream().anyMatch(a -> a.equals("CrossOrigin"))
+            || endpoint.classAnnotations().stream().anyMatch(a -> a.equals("CrossOrigin"));
     }
 }

@@ -1580,4 +1580,415 @@ class UserFlowAnalyzerCoverageTest {
 
         assertThat(report.getTotalEdges()).isZero();
     }
+
+    @Test
+    void analyze_compilationUnitNullInFirstPass_skipsGracefully() throws IOException {
+        // Test if (cu == null) return; branch in processFileForRoutes (line 60)
+        writeFile("Invalid.java", "not valid java code {{{");
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("")
+            public class HomeView extends VerticalLayout {}
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalNodes()).isEqualTo(1);
+    }
+
+    @Test
+    void analyze_compilationUnitNullInSecondPass_skipsGracefully() throws IOException {
+        // Test if (cu == null) return; branch in processFileForNavigation (line 83)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("")
+            public class HomeView extends VerticalLayout {}
+            """);
+        writeFile("Invalid2.java", "not valid java code {{{");
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalNodes()).isEqualTo(1);
+    }
+
+    @Test
+    void analyze_routePathEmpty_usesRootPath() throws IOException {
+        // Test routePath.isEmpty() ? "/" : routePath branch (lines 69, 89)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("")
+            public class HomeView extends VerticalLayout {}
+            """);
+        writeFile("EmptyRouteView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("other")
+            public class EmptyRouteView extends VerticalLayout {}
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalNodes()).isEqualTo(2);
+    }
+
+    @Test
+    void analyze_handleParseError_calledOnParseException() throws IOException {
+        // Test catch block calls handleParseError (lines 75-76, 94-95)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("")
+            public class HomeView extends VerticalLayout {}
+            """);
+        writeFile("BadView.java", "invalid java {{{");
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalNodes()).isEqualTo(1);
+    }
+
+    @Test
+    void analyze_routerLinkTargetClassWithEmptyRoute_usesRoot() throws IOException {
+        // Test toNode.isEmpty() branch (line 123)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.router.RouterLink;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                private RouterLink emptyRouteLink = new RouterLink("Empty", EmptyRouteView.class);
+            }
+            """);
+        writeFile("EmptyRouteView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("")
+            public class EmptyRouteView extends VerticalLayout {}
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isEqualTo(1);
+        assertThat(report.getEdges().get(0).to()).isEqualTo("/");
+    }
+
+    @Test
+    void analyze_constructorBodyNull_skipsNavigationAnalysis() throws IOException {
+        // Test if (body != null) branch (line 165)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                public HomeView() {}
+            }
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isZero();
+    }
+
+    @Test
+    void analyze_navigateWithEmptyArguments_noEdge() throws IOException {
+        // Test !call.getArguments().isEmpty() branch (line 181)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.component.UI;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                public void goAbout() {
+                    UI.getCurrent().navigate();
+                }
+            }
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isZero();
+    }
+
+    @Test
+    void analyze_setHrefWithEmptyArguments_noEdge() throws IOException {
+        // Test !call.getArguments().isEmpty() branch (line 190)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.component.html.Anchor;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                private Anchor link = new Anchor();
+                public void init() {
+                    link.setHref();
+                }
+            }
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isZero();
+    }
+
+    @Test
+    void analyze_constructorWithBodyNull_skipsAddToNavbarAnalysis() throws IOException {
+        // Test if (body != null) branch (line 203)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                public HomeView() {}
+            }
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isZero();
+    }
+
+    @Test
+    void analyze_constructorFieldAccessWithRouterLinkNoInitializer_noEdge() throws IOException {
+        // Test init.isPresent() branch (line 218)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.router.RouterLink;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                private RouterLink link;
+                public HomeView() {
+                    addToNavbar(link);
+                }
+            }
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isZero();
+    }
+
+    @Test
+    void analyze_constructorFieldAccessWithRouterLinkNonObjectCreation_noEdge() throws IOException {
+        // Test init.get() instanceof ObjectCreationExpr branch (line 218)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.router.RouterLink;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                private RouterLink link = "not an object creation";
+                public HomeView() {
+                    addToNavbar(link);
+                }
+            }
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isZero();
+    }
+
+    @Test
+    void analyze_constructorFieldAccessWithRouterLinkOneArg_noEdge() throws IOException {
+        // Test objCreation.getArguments().size() >= 2 branch (line 220)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.router.RouterLink;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                private RouterLink link = new RouterLink("OnlyOneArg");
+                public HomeView() {
+                    addToNavbar(link);
+                }
+            }
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isZero();
+    }
+
+    @Test
+    void analyze_constructorFieldAccessWithRouterLinkNonClassExprSecondArg_noEdge() throws IOException {
+        // Test targetArg instanceof ClassExpr branch (line 222)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.router.RouterLink;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                private RouterLink link = new RouterLink("Link", "NotAClass");
+                public HomeView() {
+                    addToNavbar(link);
+                }
+            }
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isZero();
+    }
+
+    @Test
+    void analyze_constructorFieldAccessWithRouterLinkTargetNotInMap_usesFallback() throws IOException {
+        // Test classToRoute.get(targetClass) returns null (fallback branch)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.router.RouterLink;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                private RouterLink unknownLink = new RouterLink("Unknown", UnknownView.class);
+                public HomeView() {
+                    addToNavbar(unknownLink);
+                }
+            }
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isEqualTo(1);
+        assertThat(report.getEdges().get(0).to()).isEqualTo("/unknown");
+    }
+
+    @Test
+    void analyze_constructorFieldAccessWithRouterLinkTargetEmptyRoute_usesRoot() throws IOException {
+        // Test toNode.isEmpty() branch (line 227)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.router.RouterLink;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                private RouterLink emptyRouteLink = new RouterLink("Empty", EmptyRouteView.class);
+                public HomeView() {
+                    addToNavbar(emptyRouteLink);
+                }
+            }
+            """);
+        writeFile("EmptyRouteView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("")
+            public class EmptyRouteView extends VerticalLayout {}
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isEqualTo(1);
+        assertThat(report.getEdges().get(0).to()).isEqualTo("/");
+    }
+
+    @Test
+    void analyze_constructorFieldAccessWithRouterLinkTargetNoSlash_addsSlash() throws IOException {
+        // Test !toNode.startsWith("/") branch (line 228)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.router.RouterLink;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                private RouterLink noSlashLink = new RouterLink("NoSlash", NoSlashView.class);
+                public HomeView() {
+                    addToNavbar(noSlashLink);
+                }
+            }
+            """);
+        writeFile("NoSlashView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("no-slash")
+            public class NoSlashView extends VerticalLayout {}
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isEqualTo(1);
+        assertThat(report.getEdges().get(0).to()).isEqualTo("/no-slash");
+    }
+
+    @Test
+    void analyze_analyzeMethodCallsForNavigation_navigateWithScopeAndArguments() throws IOException {
+        // Test navigate in initializer block (line 250)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.component.UI;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                {
+                    UI.getCurrent().navigate("about");
+                }
+            }
+            """);
+        writeFile("AboutView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("about")
+            public class AboutView extends VerticalLayout {}
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isEqualTo(1);
+        assertThat(report.getEdges().get(0).to()).isEqualTo("/about");
+    }
+
+    @Test
+    void analyze_analyzeMethodCallsForNavigation_setHrefWithValidHref() throws IOException {
+        // Test setHref in initializer block (line 261)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.component.html.Anchor;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                private Anchor link = new Anchor();
+                {
+                    link.setHref("/contact");
+                }
+            }
+            """);
+        writeFile("ContactView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("contact")
+            public class ContactView extends VerticalLayout {}
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isEqualTo(1);
+        assertThat(report.getEdges().get(0).to()).isEqualTo("/contact");
+    }
+
+    @Test
+    void analyze_addEdgeIfNotExists_duplicateEdgeNotAdded() throws IOException {
+        // Test addEdgeIfNotExists duplicate check (line 274)
+        writeFile("HomeView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            import com.vaadin.flow.router.RouterLink;
+            @Route("")
+            public class HomeView extends VerticalLayout {
+                private RouterLink aboutLink1 = new RouterLink("About", AboutView.class);
+                private RouterLink aboutLink2 = new RouterLink("About", AboutView.class);
+            }
+            """);
+        writeFile("AboutView.java", """
+            package com.example;
+            import com.vaadin.flow.router.Route;
+            @Route("about")
+            public class AboutView extends VerticalLayout {}
+            """);
+
+        UserFlowReport report = analyzer.analyze(tempDir);
+
+        assertThat(report.getTotalEdges()).isEqualTo(1);
+    }
 }

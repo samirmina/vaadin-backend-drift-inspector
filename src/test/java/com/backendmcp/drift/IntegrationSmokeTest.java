@@ -2,7 +2,7 @@ package com.backendmcp.drift;
 
 import com.backendmcp.config.DriftInspectorConfig;
 import com.backendmcp.drift.DriftDetector;
-import com.backendmcp.drift.DriftReport;
+import com.backendmcp.model.DriftReport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,7 +18,7 @@ class IntegrationSmokeTest {
         String backendCode = """
             package com.example;
             
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import lombok.Data;
             
             @Entity
@@ -33,7 +33,7 @@ class IntegrationSmokeTest {
         String controllerCode = """
             package com.example.controller;
             
-            import org.springframework.web.bind.annotation*;
+            import org.springframework.web.bind.annotation.*;
             import java.util.List;
             
             @RestController
@@ -91,7 +91,7 @@ class IntegrationSmokeTest {
     void testDriftDetectionWithRemovedField(@TempDir Path tempDir) throws Exception {
         String backendCode = """
             package com.example;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import lombok.Data;
             @Entity @Data
             public class User {
@@ -143,14 +143,14 @@ class IntegrationSmokeTest {
         DriftReport report = detector.detect(backendDir, vaadinDir);
         
         assertEquals(1, report.orphanedVaadinBindings().size());
-        assertEquals("BINDER", report.orphanedVaadinBindings().get(0).bindingType());
+        assertEquals("BINDER", report.orphanedVaadinBindings().get(0).getBindingType());
     }
 
     @Test
     void testFullAnalysisWithConfig(@TempDir Path tempDir) throws Exception {
         String backendCode = """
             package com.example;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import lombok.Data;
             @Entity @Data
             public class User {

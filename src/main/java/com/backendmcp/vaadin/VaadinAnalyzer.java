@@ -37,10 +37,14 @@ public class VaadinAnalyzer {
                 .filter(p -> p.toString().endsWith(".java"))
                 .forEach(file -> analyzeFile(file, views, components, binders, grids, navigation, viewToRouteMap));
         } catch (IOException e) {
-            throw new RuntimeException("Failed to walk Vaadin directory", e);
+            handleAnalyzeIOException(e);
         }
 
         return new VaadinModel(views, components, binders, grids, navigation, viewToRouteMap);
+    }
+
+    void handleAnalyzeIOException(IOException e) {
+        throw new RuntimeException("Failed to walk Vaadin directory", e);
     }
 
     private void analyzeFile(Path file, List<VaadinView> views, List<VaadinComponent> components,
@@ -61,8 +65,12 @@ public class VaadinAnalyzer {
                 extractNavigation(clazz, className, navigation);
             });
         } catch (Exception e) {
-            // Skip parse errors
+            handleAnalyzeFileException(file, e);
         }
+    }
+
+    void handleAnalyzeFileException(Path file, Exception e) {
+        // Skip parse errors
     }
 
     private void extractView(ClassOrInterfaceDeclaration clazz, String className,
@@ -109,8 +117,54 @@ public class VaadinAnalyzer {
             }
         }
 
-        views.add(new VaadinView(className, routePath, injectedServices, binderFields, gridFields, componentFields));
+        // Extract Vaadin security annotations
+        List<String> securityAnnotations = new ArrayList<>();
+        List<String> rolesAllowed = new ArrayList<>();
+        boolean anonymousAllowed = false;
+        boolean permitAll = false;
+
+        for (AnnotationExpr annotation : clazz.getAnnotations()) {
+            String annotationName = annotation.getNameAsString();
+            if (annotationName.equals("AnonymousAllowed")) {
+                anonymousAllowed = true;
+                securityAnnotations.add("AnonymousAllowed");
+            } else if (annotationName.equals("PermitAll")) {
+                permitAll = true;
+                securityAnnotations.add("PermitAll");
+            } else if (annotationName.equals("RolesAllowed")) {
+                securityAnnotations.add("RolesAllowed");
+                extractRolesAllowed(annotation, rolesAllowed);
+            }
+        }
+
+        views.add(new VaadinView(className, routePath, injectedServices, binderFields, gridFields, componentFields,
+                                 securityAnnotations, rolesAllowed, anonymousAllowed, permitAll));
         navigation.add(new NavigationItem(routePath, className, ""));
+    }
+
+    private void extractRolesAllowed(AnnotationExpr annotation, List<String> rolesAllowed) {
+        if (annotation instanceof NormalAnnotationExpr normal) {
+            normal.getPairs().stream()
+                .filter(p -> p.getNameAsString().equals("value"))
+                .findFirst()
+                .ifPresent(p -> {
+                    String value = p.getValue().toString().replace("\"", "");
+                    if (value.startsWith("{") && value.endsWith("}")) {
+                        value = value.substring(1, value.length() - 1);
+                    }
+                    for (String role : value.split(",")) {
+                        rolesAllowed.add(role.trim());
+                    }
+                });
+        } else if (annotation instanceof SingleMemberAnnotationExpr single) {
+            String value = single.getMemberValue().toString().replace("\"", "");
+            if (value.startsWith("{") && value.endsWith("}")) {
+                value = value.substring(1, value.length() - 1);
+            }
+            for (String role : value.split(",")) {
+                rolesAllowed.add(role.trim());
+            }
+        }
     }
 
     private void extractBinder(FieldDeclaration field, String viewClass, String binderFieldName,

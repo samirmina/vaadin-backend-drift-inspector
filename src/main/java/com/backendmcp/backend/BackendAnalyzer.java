@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 public class BackendAnalyzer {
@@ -39,16 +40,33 @@ public class BackendAnalyzer {
             combined.add(new JavaParserTypeSolver(backendRoot));
             Files.walk(backendRoot)
                 .filter(p -> p.toString().endsWith(".jar"))
-                .forEach(p -> {
-                    try { combined.add(new JarTypeSolver(p.toFile())); } catch (IOException ignored) {}
-                });
-        } catch (IOException ignored) {}
+                .forEach(p -> handleJarTypeSolver(p, combined));
+        } catch (IOException ignored) {
+            handleBuildTypeSolverIOException(ignored);
+        }
         return combined;
+    }
+
+    protected void handleJarTypeSolver(Path jarPath, CombinedTypeSolver combined) {
+        try {
+            combined.add(new JarTypeSolver(jarPath.toFile()));
+        } catch (IOException ignored) {
+            handleJarTypeSolverIOException(ignored);
+        }
+    }
+
+    protected void handleJarTypeSolverIOException(IOException e) {
+        // Silently skip invalid JAR files
+    }
+
+    protected void handleBuildTypeSolverIOException(IOException e) {
+        // Silently skip invalid backend root
     }
 
     public BackendModel analyze(Path backendRoot) {
         List<ControllerEndpoint> endpoints = new ArrayList<>();
         List<ServiceMethod> serviceMethods = new ArrayList<>();
+        List<RepositoryMethod> repositoryMethods = new ArrayList<>();
         List<EntityField> entityFields = new ArrayList<>();
         List<DtoDefinition> dtos = new ArrayList<>();
         List<EnumDefinition> enums = new ArrayList<>();
@@ -58,17 +76,17 @@ public class BackendAnalyzer {
             Files.walk(backendRoot)
                 .filter(Files::isRegularFile)
                 .filter(p -> p.toString().endsWith(".java"))
-                .forEach(file -> analyzeFile(file, endpoints, serviceMethods, entityFields, dtos, enums, serviceToClassMap));
+                .forEach(file -> analyzeFile(file, endpoints, serviceMethods, repositoryMethods, entityFields, dtos, enums, serviceToClassMap));
         } catch (IOException e) {
             throw new RuntimeException("Failed to walk backend directory", e);
         }
 
-        return new BackendModel(endpoints, serviceMethods, entityFields, dtos, enums, serviceToClassMap);
+        return new BackendModel(endpoints, serviceMethods, repositoryMethods, entityFields, dtos, enums, serviceToClassMap);
     }
 
-    private void analyzeFile(Path file, List<ControllerEndpoint> endpoints, List<ServiceMethod> serviceMethods,
-                             List<EntityField> entityFields, List<DtoDefinition> dtos,
-                             List<EnumDefinition> enums, Map<String, String> serviceToClassMap) {
+private void analyzeFile(Path file, List<ControllerEndpoint> endpoints, List<ServiceMethod> serviceMethods,
+                              List<RepositoryMethod> repositoryMethods, List<EntityField> entityFields, List<DtoDefinition> dtos,
+                              List<EnumDefinition> enums, Map<String, String> serviceToClassMap) {
         try {
             CompilationUnit cu = parser.parse(file).getResult().orElseThrow();
             
@@ -78,7 +96,10 @@ public class BackendAnalyzer {
                 if (hasAnnotation(clazz, "RestController") || hasAnnotation(clazz, "Controller")) {
                     extractControllerEndpoints(clazz, className, endpoints, serviceToClassMap);
                 }
-                if (hasAnnotation(clazz, "Service") || hasAnnotation(clazz, "Component") || hasAnnotation(clazz, "Repository")) {
+                if (isRepositoryInterface(clazz)) {
+                    extractRepositoryMethods(clazz, className, repositoryMethods);
+                    serviceToClassMap.put(className, className);
+                } else if (hasAnnotation(clazz, "Service") || hasAnnotation(clazz, "Component")) {
                     extractServiceMethods(clazz, className, serviceMethods);
                     serviceToClassMap.put(className, className);
                 }
@@ -88,17 +109,24 @@ public class BackendAnalyzer {
                 if (isDtoClass(clazz)) {
                     extractDto(clazz, className, dtos);
                 }
-                if (clazz.isEnumDeclaration()) {
-                    extractEnum(clazz, className, enums);
-                }
+            });
+            
+            // Also find enums (EnumDeclaration, not ClassOrInterfaceDeclaration)
+            cu.findAll(com.github.javaparser.ast.body.EnumDeclaration.class).forEach(enumDecl -> {
+                String className = enumDecl.getFullyQualifiedName().orElse(enumDecl.getNameAsString());
+                extractEnum(enumDecl, className, enums);
             });
         } catch (Exception e) {
-            // Skip parse errors
+            handleAnalyzeFileException(e);
         }
     }
 
-    private void extractControllerEndpoints(ClassOrInterfaceDeclaration clazz, String className,
-                                            List<ControllerEndpoint> endpoints, Map<String, String> serviceToClassMap) {
+    protected void handleAnalyzeFileException(Exception e) {
+        // Skip parse errors
+    }
+
+private void extractControllerEndpoints(ClassOrInterfaceDeclaration clazz, String className,
+                                             List<ControllerEndpoint> endpoints, Map<String, String> serviceToClassMap) {
         String classPath = getClassPath(clazz);
         
         clazz.getMethods().forEach(method -> {
@@ -109,7 +137,27 @@ public class BackendAnalyzer {
                 List<String> paramTypes = method.getParameters().stream()
                     .map(p -> resolveTypeWithFallback(p.getType(), clazz))
                     .collect(Collectors.toList());
+                List<String> paramNames = method.getParameters().stream()
+                    .map(p -> p.getNameAsString())
+                    .collect(Collectors.toList());
+                List<String> paramAnnotations = method.getParameters().stream()
+                    .map(p -> p.getAnnotations().stream()
+                        .map(AnnotationExpr::getNameAsString)
+                        .collect(Collectors.joining(",")))
+                    .collect(Collectors.toList());
                 String serviceCalled = findServiceCalled(method);
+                List<String> methodAnnotations = method.getAnnotations().stream()
+                    .map(AnnotationExpr::getNameAsString)
+                    .collect(Collectors.toList());
+                List<String> classAnnotations = clazz.getAnnotations().stream()
+                    .map(AnnotationExpr::getNameAsString)
+                    .collect(Collectors.toList());
+                
+                // Extract security annotations with SpEL expressions
+                String preAuthorizeExpression = extractSpelExpression(method, "PreAuthorize");
+                String postAuthorizeExpression = extractSpelExpression(method, "PostAuthorize");
+                List<String> securedRoles = extractSecuredRoles(method);
+                List<String> rolesAllowed = extractRolesAllowed(method);
                 
                 String fullPath = classPath + path.get();
                 if (fullPath.isEmpty() || fullPath.equals("/")) {
@@ -118,10 +166,93 @@ public class BackendAnalyzer {
                 
                 endpoints.add(new ControllerEndpoint(
                     className, method.getNameAsString(), httpMethod.get(),
-                    fullPath, returnType, paramTypes, serviceCalled
+                    fullPath, returnType, paramTypes, paramNames, paramAnnotations, serviceCalled,
+                    methodAnnotations, classAnnotations, preAuthorizeExpression, postAuthorizeExpression, securedRoles, rolesAllowed
                 ));
             }
         });
+    }
+
+    private String extractSpelExpression(MethodDeclaration method, String annotationName) {
+        return method.getAnnotations().stream()
+            .filter(a -> a.getNameAsString().equals(annotationName))
+            .map(a -> {
+                if (a instanceof NormalAnnotationExpr normal) {
+                    return normal.getPairs().stream()
+                        .filter(p -> p.getNameAsString().equals("value"))
+                        .map(p -> p.getValue().toString().replace("\"", ""))
+                        .findFirst()
+                        .orElse(null);
+                } else if (a instanceof SingleMemberAnnotationExpr single) {
+                    return single.getMemberValue().toString().replace("\"", "");
+                }
+                return null;
+            })
+            .filter(Objects::nonNull)
+            .findFirst()
+            .orElse(null);
+    }
+
+    private List<String> extractSecuredRoles(MethodDeclaration method) {
+        List<String> roles = new ArrayList<>();
+        for (AnnotationExpr annotation : method.getAnnotations()) {
+            if (annotation.getNameAsString().equals("Secured")) {
+                if (annotation instanceof NormalAnnotationExpr normal) {
+                    normal.getPairs().stream()
+                        .filter(p -> p.getNameAsString().equals("value"))
+                        .findFirst()
+                        .ifPresent(p -> {
+                            String value = p.getValue().toString().replace("\"", "");
+                            if (value.startsWith("{") && value.endsWith("}")) {
+                                value = value.substring(1, value.length() - 1);
+                            }
+                            for (String role : value.split(",")) {
+                                roles.add(role.trim());
+                            }
+                        });
+                } else if (annotation instanceof SingleMemberAnnotationExpr single) {
+                    String value = single.getMemberValue().toString().replace("\"", "");
+                    if (value.startsWith("{") && value.endsWith("}")) {
+                        value = value.substring(1, value.length() - 1);
+                    }
+                    for (String role : value.split(",")) {
+                        roles.add(role.trim());
+                    }
+                }
+            }
+        }
+        return roles;
+    }
+
+    private List<String> extractRolesAllowed(MethodDeclaration method) {
+        List<String> roles = new ArrayList<>();
+        for (AnnotationExpr annotation : method.getAnnotations()) {
+            if (annotation.getNameAsString().equals("RolesAllowed")) {
+                if (annotation instanceof NormalAnnotationExpr normal) {
+                    normal.getPairs().stream()
+                        .filter(p -> p.getNameAsString().equals("value"))
+                        .findFirst()
+                        .ifPresent(p -> {
+                            String value = p.getValue().toString().replace("\"", "");
+                            if (value.startsWith("{") && value.endsWith("}")) {
+                                value = value.substring(1, value.length() - 1);
+                            }
+                            for (String role : value.split(",")) {
+                                roles.add(role.trim());
+                            }
+                        });
+                } else if (annotation instanceof SingleMemberAnnotationExpr single) {
+                    String value = single.getMemberValue().toString().replace("\"", "");
+                    if (value.startsWith("{") && value.endsWith("}")) {
+                        value = value.substring(1, value.length() - 1);
+                    }
+                    for (String role : value.split(",")) {
+                        roles.add(role.trim());
+                    }
+                }
+            }
+        }
+        return roles;
     }
 
     private String getClassPath(ClassOrInterfaceDeclaration clazz) {
@@ -219,6 +350,113 @@ public class BackendAnalyzer {
         });
     }
 
+    private boolean isRepositoryInterface(ClassOrInterfaceDeclaration clazz) {
+        if (!clazz.isInterface()) return false;
+        
+        // Check for @Repository annotation
+        if (clazz.getAnnotations().stream()
+            .anyMatch(a -> a.getNameAsString().equals("Repository"))) {
+            return true;
+        }
+        
+        // Check if extends JpaRepository, CrudRepository, PagingAndSortingRepository, etc.
+        return clazz.getExtendedTypes().stream()
+            .anyMatch(extendedType -> {
+                String name = extendedType.getNameAsString();
+                return name.matches(".*Repository") || 
+                       name.equals("JpaRepository") || 
+                       name.equals("CrudRepository") || 
+                       name.equals("PagingAndSortingRepository");
+            });
+    }
+
+private void extractRepositoryMethods(ClassOrInterfaceDeclaration clazz, String className,
+                                          List<RepositoryMethod> repositoryMethods) {
+        clazz.getMethods().forEach(method -> {
+            // In interfaces, methods are implicitly public even without explicit modifier
+            boolean isInterfaceMethod = method.isPublic() || method.isDefault() || 
+                (!method.isPrivate() && !method.isProtected());
+            if (isInterfaceMethod) {
+                String returnType = resolveTypeWithFallback(method.getType(), clazz);
+                List<String> paramTypes = method.getParameters().stream()
+                    .map(p -> resolveTypeWithFallback(p.getType(), clazz))
+                    .collect(Collectors.toList());
+                List<String> paramNames = method.getParameters().stream()
+                    .map(p -> p.getNameAsString())
+                    .collect(Collectors.toList());
+                
+                RepositoryMethod.QueryType queryType = RepositoryMethod.QueryType.UNKNOWN;
+                String queryValue = "";
+                boolean isModifying = false;
+                boolean isNative = false;
+                String lockMode = "";
+                List<String> entityGraphAttributes = List.of();
+                Optional<String> specificationType = Optional.empty();
+                
+                // Check for @Query annotation
+                for (AnnotationExpr annotation : method.getAnnotations()) {
+                    String annName = annotation.getNameAsString();
+                    if (annName.equals("Query")) {
+                        queryType = RepositoryMethod.QueryType.ANNOTATED_QUERY;
+                        queryValue = getAnnotationMemberValue(annotation, "value").orElse("");
+                        isNative = getAnnotationMemberValue(annotation, "nativeQuery")
+                            .map(v -> v.equals("true")).orElse(false);
+                    } else if (annName.equals("Modifying")) {
+                        isModifying = true;
+                    } else if (annName.equals("Lock")) {
+                        queryType = RepositoryMethod.QueryType.ANNOTATED_QUERY;
+                        lockMode = getAnnotationMemberValue(annotation, "value")
+                            .map(v -> v.replace("LockModeType.", "")).orElse("");
+                    } else if (annName.equals("EntityGraph")) {
+                        queryType = RepositoryMethod.QueryType.ENTITY_GRAPH;
+                        entityGraphAttributes = getAnnotationMemberValue(annotation, "attributePaths")
+                            .map(v -> parseStringArray(v))
+                            .orElseGet(() -> getAnnotationMemberValue(annotation, "value")
+                                .map(v -> parseStringArray(v))
+                                .orElse(List.of()));
+                    }
+                }
+                
+                // Check for Specification return type
+                if (returnType.contains("Specification")) {
+                    queryType = RepositoryMethod.QueryType.SPECIFICATION;
+                    specificationType = Optional.of(returnType);
+                }
+                
+                // Check for QueryByExampleExecutor
+                if (returnType.contains("Example")) {
+                    queryType = RepositoryMethod.QueryType.QUERY_BY_EXAMPLE;
+                }
+                
+                // Check for derived query from method name
+                if (queryType == RepositoryMethod.QueryType.UNKNOWN) {
+                    String methodName = method.getNameAsString();
+                    if (methodName.startsWith("find") || methodName.startsWith("get") 
+                        || methodName.startsWith("read") || methodName.startsWith("query")
+                        || methodName.startsWith("search") || methodName.startsWith("count")
+                        || methodName.startsWith("exists") || methodName.startsWith("delete")
+                        || methodName.startsWith("remove")) {
+                        queryType = RepositoryMethod.QueryType.DERIVED;
+                    }
+                }
+                
+                repositoryMethods.add(new RepositoryMethod(
+                    className, method.getNameAsString(), returnType, paramTypes, paramNames,
+                    queryType, queryValue, isModifying, isNative, lockMode, entityGraphAttributes, specificationType
+                ));
+            }
+        });
+    }
+    
+    private List<String> parseStringArray(String value) {
+        String cleaned = value.replace("{", "").replace("}", "").replace("\"", "");
+        if (cleaned.isBlank()) return List.of();
+        return List.of(cleaned.split(",")).stream()
+            .map(String::trim)
+            .filter(s -> !s.isEmpty())
+            .toList();
+    }
+
     private void extractEntityFields(ClassOrInterfaceDeclaration clazz, String className,
                                      List<EntityField> entityFields) {
         clazz.getFields().forEach(field -> {
@@ -244,11 +482,10 @@ public class BackendAnalyzer {
         dtos.add(new DtoDefinition(className, fields));
     }
 
-    private void extractEnum(ClassOrInterfaceDeclaration clazz, String className,
-                             List<EnumDefinition> enums) {
-        List<String> values = clazz.getMembers().stream()
-            .filter(m -> m instanceof EnumConstantDeclaration)
-            .map(m -> ((EnumConstantDeclaration) m).getNameAsString())
+private void extractEnum(com.github.javaparser.ast.body.EnumDeclaration enumDecl, String className,
+                              List<EnumDefinition> enums) {
+        List<String> values = enumDecl.getEntries().stream()
+            .map(entry -> entry.getNameAsString())
             .collect(Collectors.toList());
         enums.add(new EnumDefinition(className, values));
     }
@@ -271,8 +508,12 @@ public class BackendAnalyzer {
             }
             return type.toString();
         } catch (Exception e) {
-            return resolveTypeFromAST(type);
+            return handleResolveTypeFallbackException(e, type, contextClass);
         }
+    }
+
+    protected String handleResolveTypeFallbackException(Exception e, Type type, ClassOrInterfaceDeclaration contextClass) {
+        return resolveTypeFromAST(type);
     }
 
     private String extractTypeArgumentsFromAST(Type type) {
@@ -306,8 +547,13 @@ public class BackendAnalyzer {
                 return qualifiedName + typeArgs;
             }
         } catch (Exception ignored) {
+            handleResolveTypeWithGenericsException(ignored);
         }
         return resolveTypeFromASTWithContext(type, contextClass);
+    }
+
+    protected void handleResolveTypeWithGenericsException(Exception ignored) {
+        // Fall back to AST-based resolution
     }
 
     private String resolveTypeFromASTWithContext(Type type, ClassOrInterfaceDeclaration contextClass) {
@@ -328,10 +574,5 @@ public class BackendAnalyzer {
             }
         }
         return baseType;
-    }
-
-    private boolean hasAnnotation(ClassOrInterfaceDeclaration clazz, String annotationName) {
-        return clazz.getAnnotations().stream()
-            .anyMatch(a -> a.getNameAsString().equals(annotationName));
     }
 }

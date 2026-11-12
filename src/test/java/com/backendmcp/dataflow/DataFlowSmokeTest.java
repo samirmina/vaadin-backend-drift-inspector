@@ -21,7 +21,7 @@ class DataFlowSmokeTest {
 
         Files.writeString(backendDir.resolve("com/example/controller/UserController.java"), """
             package com.example.controller;
-            import org.springframework.web.bind.annotation*;
+            import org.springframework.web.bind.annotation.*;
             import java.util.List;
             @RestController @RequestMapping("/api/users")
             public class UserController {
@@ -49,7 +49,7 @@ class DataFlowSmokeTest {
 
         Files.writeString(backendDir.resolve("com/example/entity/User.java"), """
             package com.example.entity;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import lombok.Data;
             @Entity @Data
             public class User {
@@ -89,7 +89,7 @@ class DataFlowSmokeTest {
 
         Files.writeString(backendDir.resolve("com/example/controller/OrderController.java"), """
             package com.example.controller;
-            import org.springframework.web.bind.annotation*;
+            import org.springframework.web.bind.annotation.*;
             import java.util.List;
             @RestController @RequestMapping("/api/orders")
             public class OrderController {
@@ -111,7 +111,7 @@ class DataFlowSmokeTest {
 
         Files.writeString(backendDir.resolve("com/example/entity/Order.java"), """
             package com.example.entity;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import lombok.Data;
             @Entity @Data
             public class Order {
@@ -123,7 +123,7 @@ class DataFlowSmokeTest {
 
         Files.writeString(backendDir.resolve("com/example/entity/OrderItem.java"), """
             package com.example.entity;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import lombok.Data;
             @Entity @Data
             public class OrderItem {
@@ -152,7 +152,7 @@ class DataFlowSmokeTest {
 
         Files.writeString(backendDir.resolve("com/example/controller/UserController.java"), """
             package com.example.controller;
-            import org.springframework.web.bind.annotation*;
+            import org.springframework.web.bind.annotation.*;
             @RestController @RequestMapping("/api/users")
             public class UserController {
                 private final UserService userService;
@@ -193,7 +193,7 @@ class DataFlowSmokeTest {
 
         Files.writeString(backendDir.resolve("com/example/controller/UserController.java"), """
             package com.example.controller;
-            import org.springframework.web.bind.annotation*;
+            import org.springframework.web.bind.annotation.*;
             import java.util.List;
             @RestController @RequestMapping("/api/users")
             public class UserController {
@@ -205,7 +205,7 @@ class DataFlowSmokeTest {
 
         Files.writeString(backendDir.resolve("com/example/entity/User.java"), """
             package com.example.entity;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import lombok.Data;
             @Entity @Data
             public class User {

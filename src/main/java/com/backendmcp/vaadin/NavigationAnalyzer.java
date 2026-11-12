@@ -38,10 +38,14 @@ public class NavigationAnalyzer {
                     }
                 });
         } catch (IOException e) {
-            throw new RuntimeException("Failed to walk Vaadin directory", e);
+            handleAnalyzeIOException(e);
         }
 
         return new NavigationReport(pages);
+    }
+
+    void handleAnalyzeIOException(IOException e) {
+        throw new RuntimeException("Failed to walk Vaadin directory", e);
     }
 
     private void analyzeFile(Path file, List<PageNavigationInfo> pages) {
@@ -59,8 +63,12 @@ public class NavigationAnalyzer {
                 }
             }
         } catch (Exception e) {
-            // Skip parse errors
+            handleAnalyzeFileException(file, e);
         }
+    }
+
+    void handleAnalyzeFileException(Path file, Exception e) {
+        // Skip parse errors
     }
 
     private PageNavigationInfo analyzePageNavigation(ClassOrInterfaceDeclaration clazz) {
@@ -135,7 +143,8 @@ public class NavigationAnalyzer {
             String type = field.getVariables().get(0).getType().toString();
             String name = field.getVariables().get(0).getNameAsString();
             
-            if (type.contains("DrawerToggle") || type.contains("Navbar") || 
+            if (type.contains("DrawerToggle") || type.contains("Drawer") || type.contains("Navigation") || 
+                type.contains("Tabs") || type.contains("TabSheet") || type.contains("Navbar") || 
                 type.contains("Footer") || type.contains("Header") ||
                 type.contains("Sidebar") || type.contains("MenuBar")) {
                 info.addLayoutComponent(name + " (" + type + ")");

@@ -1,34 +1,35 @@
-name: CI/CD Pipeline
+name: CI Pipeline
 
 on:
   push:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
-  release:
-    types: [published]
 
 env:
-  MAVEN_OPTS: "-Dmaven.repo.local=${{ github.workspace }}/.m2/repository"
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+  JAVA_VERSION: '17'
+  MAVEN_OPTS: '-Xmx2g'
 
 jobs:
-  test:
-    name: Test
+  build-and-test:
+    name: Build & Test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Needed for git diff in drift detection
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: ${{ env.JAVA_VERSION }}
           distribution: 'temurin'
           cache: maven
 
-      - name: Cache Maven dependencies
+      - name: Cache Maven packages
         uses: actions/cache@v4
         with:
           path: ~/.m2/repository
@@ -36,140 +37,616 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-maven-
 
-      - name: Run tests
-        run: ./mvnw test -B
+      - name: Build with Maven
+        run: ./mvnw -B -ntp verify -DskipTests=false
 
-      - name: Verify build
-        run: ./mvnw verify -B -DskipTests
-
-      - name: Upload test reports
-        if: always()
+      - name: Upload JaCoCo coverage report
         uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: test-reports
+          name: jacoco-report
+          path: target/site/jacoco/
+          retention-days: 7
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
           path: target/surefire-reports/
           retention-days: 7
 
-  build:
-    name: Build & Package
+  drift-detection:
+    name: Drift Detection
     runs-on: ubuntu-latest
-    needs: test
+    timeout-minutes: 20
+    needs: build-and-test
+    
     steps:
-      - name: Checkout code
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build project (skip tests)
+        run: ./mvnw -B -ntp package -DskipTests
+
+      - name: Run Backend Drift Detection
+        id: drift
+        run: |
+          # Run the drift inspector against the project itself (self-check)
+          # In real usage, this would be run against a target Spring Boot + Vaadin project
+          java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar \
+            --config drift-inspector.yaml \
+            --output json \
+            --incremental \
+            --cache-dir .drift-cache \
+            backend \
+            vaadin > drift-report.json || true
+          
+          echo "drift-report<<EOF" >> $GITHUB_OUTPUT
+          cat drift-report.json >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      - name: Check for drift issues
+        if: always()
+        run: |
+          cat drift-report.json | jq -r '.orphanedVaadinBindings | length' > orphaned_count.txt
+          cat drift-report.json | jq -r '.missingUiForBackendFeatures | length' > missing_ui_count.txt
+          cat drift-report.json | jq -r '.structuralIssues | length' > structural_count.txt
+          
+          ORPHANED=$(cat orphaned_count.txt)
+          MISSING_UI=$(cat missing_ui_count.txt)
+          STRUCTURAL=$(cat structural_count.txt)
+          
+          echo "Drift Summary:"
+          echo "  Orphaned Vaadin Bindings: $ORPHANED"
+          echo "  Missing UI for Backend: $MISSING_UI"
+          echo "  Structural Issues: $STRUCTURAL"
+          
+          # Fail on any drift issues
+          if [ "$ORPHANED" -gt 0 ] || [ "$MISSING_UI" -gt 0 ] || [ "$STRUCTURAL" -gt 0 ]; then
+            echo "::error::Drift detected! See drift-report.json for details"
+            exit 1
+          fi
+
+      - name: Upload drift report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drift-report
+          path: drift-report.json
+          retention-days: 14
+
+  openapi-validation:
+    name: OpenAPI Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: build-and-test
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build project (skip tests)
+        run: ./mvnw -B -ntp package -DskipTests
+
+      - name: Generate OpenAPI spec (if Spring Boot project)
+        id: openapi
+        run: |
+          # Look for existing OpenAPI spec files
+          SPEC_FILES=$(find . -name "openapi*.yaml" -o -name "swagger*.yaml" -o -name "api-docs*.yaml" 2>/dev/null | head -5)
+          
+          if [ -z "$SPEC_FILES" ]; then
+            echo "No OpenAPI spec files found, skipping validation"
+            echo "spec_found=false" >> $GITHUB_OUTPUT
+          else
+            echo "Found OpenAPI spec files:"
+            echo "$SPEC_FILES"
+            echo "spec_found=true" >> $GITHUB_OUTPUT
+            echo "spec_file=$(echo "$SPEC_FILES" | head -1)" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Run OpenAPI Validation
+        if: steps.openapi.outputs.spec_found == 'true'
+        run: |
+          # Run the OpenAPI validator against the contract spec
+          # This would compare a generated spec against a committed contract
+          java -cp target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar \
+            com.backendmcp.analysis.OpenApiValidator \
+            --contract contracts/openapi-contract.yaml \
+            --generated ${{ steps.openapi.outputs.spec_file }} \
+            --output json > openapi-validation-report.json || true
+          
+          cat openapi-validation-report.json
+
+      - name: Check OpenAPI validation results
+        if: steps.openapi.outputs.spec_found == 'true'
+        run: |
+          ERRORS=$(cat openapi-validation-report.json | jq -r '.errorCount // 0')
+          WARNINGS=$(cat openapi-validation-report.json | jq -r '.warningCount // 0')
+          
+          echo "OpenAPI Validation Summary:"
+          echo "  Errors: $ERRORS"
+          echo "  Warnings: $WARNINGS"
+          
+          if [ "$ERRORS" -gt 0 ]; then
+            echo "::error::OpenAPI validation failed with $ERRORS breaking changes"
+            cat openapi-validation-report.json | jq -r '.issues[] | "\(.severity): \(.type) - \(.message)"'
+            exit 1
+          fi
+
+      - name: Upload OpenAPI validation report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: openapi-validation-report
+          path: openapi-validation-report.json
+          retention-days: 14
+
+  archunit-tests:
+    name: Architecture Rules (ArchUnit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: build-and-test
+    
+    steps:
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: ${{ env.JAVA_VERSION }}
           distribution: 'temurin'
           cache: maven
 
-      - name: Build and package
-        run: ./mvnw package -DskipTests -B
+      - name: Run ArchUnit tests
+        run: ./mvnw -B test -Dtest="*ArchUnit*"
 
-      - name: Upload JAR artifact
+      - name: Upload ArchUnit results
         uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: vaadin-backend-drift-inspector
-          path: target/vaadin-backend-drift-inspector-*.jar
+          name: archunit-results
+          path: target/surefire-reports/
           retention-days: 7
 
-  docker:
-    name: Docker Build & Push
+  security-scan:
+    name: Security Scan
     runs-on: ubuntu-latest
-    needs: build
-    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-      packages: write
+    timeout-minutes: 10
+    needs: build-and-test
+    
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to Container Registry
-        uses: docker/login-action@v3
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: maven
 
-      - name: Extract metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-  deploy-github-release:
-    name: Create GitHub Release
-    runs-on: ubuntu-latest
-    needs: [build, docker]
-    if: github.event_name == 'release'
-    permissions:
-      contents: write
-    steps:
-      - name: Download JAR artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: vaadin-backend-drift-inspector
-          path: target/
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v1
-        with:
-          files: target/vaadin-backend-drift-inspector-*.jar
-          generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  integration-test:
-    name: Integration Test
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Download JAR artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: vaadin-backend-drift-inspector
-          path: target/
-
-      - name: Clone test project
+      - name: Run Security Intent Analysis
         run: |
-          git clone --depth 1 https://github.com/vaadin/flow-crm-tutorial.git /tmp/vaadin-crm
+          java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar \
+            --security-scan \
+            --config drift-inspector.yaml \
+            backend > security-report.txt 2>&1 || true
+          
+          cat security-report.txt
 
-      - name: Run integration test
+      - name: Check security findings
         run: |
-          java -jar target/vaadin-backend-drift-inspector-*.jar \
-            --backend-path=/tmp/vaadin-crm/src/main/java \
-            --vaadin-path=/tmp/vaadin-crm/src/main/java \
-            --output=integration-report.json \
-            -v
+          CRITICAL=$(grep -c "Critical:" security-report.txt || echo 0)
+          HIGH=$(grep -c "High:" security-report.txt || echo 0)
+          
+          echo "Security Findings:"
+          echo "  Critical: $CRITICAL"
+          echo "  High: $HIGH"
+          
+          # Fail on critical/high findings
+          if [ "$CRITICAL" -gt 0 ] || [ "$HIGH" -gt 0 ]; then
+            echo "::error::Security issues found (Critical: $CRITICAL, High: $HIGH)"
+            exit 1
+          fi
 
-      - name: Upload integration report
+      - name: Upload security report
         uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: integration-report
-          path: integration-report.json
-          retention-days: 7
+          name: security-report
+          path: security-report.txt
+          retention-days: 14
+
+  secrets-scan:
+    name: Secrets Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: build-and-test
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build project (skip tests)
+        run: ./mvnw -B -ntp package -DskipTests
+
+      - name: Run Secrets Scan
+        run: |
+          java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar \
+            --secrets-scan \
+            backend > secrets-report.txt 2>&1 || true
+          
+          cat secrets-report.txt
+
+      - name: Check secrets findings
+        run: |
+          CRITICAL=$(grep -c "Critical:" secrets-report.txt || echo 0)
+          HIGH=$(grep -c "High:" secrets-report.txt || echo 0)
+          
+          echo "Secrets Findings:"
+          echo "  Critical: $CRITICAL"
+          echo "  High: $HIGH"
+          
+          # Fail on critical findings
+          if [ "$CRITICAL" -gt 0 ]; then
+            echo "::error::Secrets scan failed with $CRITICAL critical findings"
+            exit 1
+          fi
+
+      - name: Upload secrets report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: secrets-report
+          path: secrets-report.txt
+          retention-days: 14
+
+  dependency-check:
+    name: Dependency Check (OWASP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Run OWASP Dependency Check
+        uses: dependency-check/Dependency-Check_Action@main
+        with:
+          project: 'vaadin-backend-drift-inspector'
+          path: '.'
+          format: 'HTML'
+          out: 'dependency-check-report'
+          args: '--failOnCVSS 7 --suppression suppression.xml'
+
+      - name: Upload dependency check report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-check-report
+          path: dependency-check-report/
+          retention-days: 30
+
+  sbom-generation:
+    name: SBOM Generation (CycloneDX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: build-and-test
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Generate SBOM
+        run: ./mvnw -B cyclonedx:makeAggregateBom
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sbom
+          path: target/sbom/
+          retention-days: 30
+
+  license-check:
+    name: License Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: build-and-test
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Run License Check
+        run: ./mvnw -B license:check
+
+      - name: Upload license report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: license-report
+          path: target/license/
+          retention-days: 30
+
+  contract-tests:
+    name: Contract Tests (Specmatic)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: build-and-test
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build project (skip tests)
+        run: ./mvnw -B -ntp package -DskipTests
+
+      - name: Start Application for Contract Tests
+        run: |
+          java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar \
+            --server.port=8080 \
+            --spring.profiles.active=test > app.log 2>&1 &
+          echo $! > app.pid
+          sleep 15
+
+      - name: Run Specmatic Contract Tests
+        run: |
+          ./mvnw -B specmatic:test -Dspecmatic.spec=src/test/contracts/drift-inspector-api.yaml -Dspecmatic.host=localhost -Dspecmatic.port=8080
+
+      - name: Stop Application
+        run: |
+          kill $(cat app.pid) 2>/dev/null || true
+
+      - name: Upload contract test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: contract-test-results
+          path: target/specmatic/
+          retention-days: 14
+
+  docker-tests:
+    name: Docker Compose Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: build-and-test
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Compose
+        uses: docker/compose-action@v2
+
+      - name: Build and start test environment
+        run: |
+          cd docker
+          docker compose -f docker-compose.test.yml build
+          docker compose -f docker-compose.test.yml up -d
+
+      - name: Wait for services to be ready
+        run: |
+          cd docker
+          timeout 120 bash -c 'until docker compose -f docker-compose.test.yml exec spring-boot-app curl -f http://localhost:8080/health; do sleep 5; done'
+
+      - name: Run Docker integration tests
+        run: |
+          ./mvnw test -Dtest=DockerComposeIntegrationTest -DBASE_URL=http://localhost:8080 -DDOCKER_TESTS=true
+
+      - name: Run Vaadin Playwright tests
+        run: |
+          ./mvnw test -Dtest=VaadinViewPlaywrightTest -DBASE_URL=http://localhost:8080 -DPLAYWRIGHT_TESTS=true
+
+      - name: Stop and cleanup
+        run: |
+          cd docker
+          docker compose -f docker-compose.test.yml down -v
+
+      - name: Upload Docker test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docker-test-results
+          path: target/surefire-reports/
+          retention-days: 14
+
+  dead-code-pr:
+    name: Dead Code Auto-PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: build-and-test
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build project
+        run: ./mvnw -B -ntp package -DskipTests
+
+      - name: Run Dead Code Auto-PR
+        run: |
+          ./mvnw exec:java -Dexec.mainClass=com.backendmcp.verification.DeadCodeAutoPR -Dexec.args="--auto-pr" || true
+
+      - name: Upload dead code report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dead-code-report
+          path: DEAD_CODE_REMOVALS.md
+          retention-days: 14
+
+  benchmark:
+    name: Performance Benchmarks (JProfiler)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: build-and-test
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build project
+        run: ./mvnw -B -ntp package -DskipTests
+
+      - name: Run JProfiler Benchmarks
+        run: |
+          ./mvnw exec:java -Dexec.mainClass=com.backendmcp.benchmark.JProfilerBenchmarkRunner -Dexec.args="--iterations=5 --warmup=2" || true
+
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-results
+          path: target/benchmark-results/
+          retention-days: 14
+
+  compliance:
+    name: Compliance Report (SOC2/ISO27001)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: build-and-test
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build project
+        run: ./mvnw -B -ntp package -DskipTests
+
+      - name: Generate Compliance Report
+        run: |
+          ./mvnw exec:java -Dexec.mainClass=com.backendmcp.compliance.ComplianceReporter -Dexec.args="--compliance-report --compliance-frameworks=SOC2,ISO27001" || true
+
+      - name: Upload compliance reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compliance-reports
+          path: target/compliance-reports/
+          retention-days: 30
+
+  summary:
+    name: CI Summary
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [build-and-test, drift-detection, openapi-validation, archunit-tests, security-scan, secrets-scan, dependency-check, sbom-generation, license-check, contract-tests, docker-tests, dead-code-pr, benchmark, compliance]
+    if: always()
+    
+    steps:
+      - name: Print job statuses
+        run: |
+          echo "=== CI Pipeline Summary ==="
+          echo "Build & Test: ${{ needs.build-and-test.result }}"
+          echo "Drift Detection: ${{ needs.drift-detection.result }}"
+          echo "OpenAPI Validation: ${{ needs.openapi-validation.result }}"
+          echo "ArchUnit Tests: ${{ needs.archunit-tests.result }}"
+          echo "Security Scan: ${{ needs.security-scan.result }}"
+          echo "Secrets Scan: ${{ needs.secrets-scan.result }}"
+          echo "Dependency Check: ${{ needs.dependency-check.result }}"
+          echo "SBOM Generation: ${{ needs.sbom-generation.result }}"
+echo "License Check: ${{ needs.license-check.result }}"
+           echo "Compliance Report: ${{ needs.compliance.result }}"
+           
+           # Fail if any required job failed
+           if [ "${{ needs.build-and-test.result }}" != "success" ] || \
+              [ "${{ needs.drift-detection.result }}" != "success" ] || \
+              [ "${{ needs.openapi-validation.result }}" != "success" ] || \
+              [ "${{ needs.archunit-tests.result }}" != "success" ] || \
+              [ "${{ needs.security-scan.result }}" != "success" ] || \
+              [ "${{ needs.secrets-scan.result }}" != "success" ] || \
+              [ "${{ needs.dependency-check.result }}" != "success" ] || \
+              [ "${{ needs.sbom-generation.result }}" != "success" ] || \
+              [ "${{ needs.license-check.result }}" != "success" ] || \
+              [ "${{ needs.compliance.result }}" != "success" ]; then
+            echo "::error::One or more CI jobs failed"
+            exit 1
+          fi
+          
+          echo "All checks passed!"
+
+# Weekly schedule for dependency check
+on:
+  schedule:
+    - cron: '0 2 * * 1'  # Weekly on Monday at 2 AM UTC

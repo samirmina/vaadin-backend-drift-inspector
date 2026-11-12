@@ -1,7 +1,7 @@
 package com.backendmcp.incremental;
 
 import com.backendmcp.config.DriftInspectorConfig;
-import com.backendmcp.drift.DriftReport;
+import com.backendmcp.model.DriftReport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -25,7 +25,7 @@ class IncrementalHardeningTest {
 
         Files.writeString(backendDir.resolve("User.java"), """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import lombok.Data;
             @Entity @Data
             public class User { @Id @GeneratedValue private Long id; private String name; }
@@ -38,7 +38,7 @@ class IncrementalHardeningTest {
             Files.move(backendDir.resolve("User.java"), backendDir.resolve("Customer.java"), StandardCopyOption.ATOMIC_MOVE);
             Files.writeString(backendDir.resolve("Customer.java"), """
                 package test;
-                import jakarta.persistence*;
+                import jakarta.persistence.*;
                 import lombok.Data;
                 @Entity @Data
                 public class Customer { @Id @GeneratedValue private Long id; private String name; }
@@ -88,7 +88,7 @@ class IncrementalHardeningTest {
 
             Files.writeString(backendDir.resolve("User.java"), """
                 package test;
-                import jakarta.persistence*;
+                import jakarta.persistence.*;
                 import lombok.Data;
                 @Entity @Data
                 public class User { @Id @GeneratedValue private Long id; private String name; private String email; }

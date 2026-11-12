@@ -44,7 +44,7 @@ class GenericsResolutionTest {
     void testNestedGenericParsing(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             import java.util.Map;
             @Entity
@@ -60,7 +60,7 @@ class GenericsResolutionTest {
     void testTripleNestedGeneric(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             import java.util.Map;
             import java.util.Set;
@@ -77,7 +77,7 @@ class GenericsResolutionTest {
     void testMapWithGenericValue(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.Map;
             import java.util.List;
             @Entity
@@ -93,7 +93,7 @@ class GenericsResolutionTest {
     void testSetOfGeneric(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.Set;
             @Entity
             public class Test {
@@ -108,7 +108,7 @@ class GenericsResolutionTest {
     void testOptionalOfGeneric(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.Optional;
             @Entity
             public class Test {
@@ -123,7 +123,7 @@ class GenericsResolutionTest {
     void testOptionalOfCollection(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.Optional;
             import java.util.List;
             @Entity
@@ -139,7 +139,7 @@ class GenericsResolutionTest {
     void testMapWithComplexKeyAndValue(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.Map;
             import java.util.List;
             import java.util.Set;
@@ -156,7 +156,7 @@ class GenericsResolutionTest {
     void testNestedWildcard(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             @Entity
             public class Test {
@@ -171,7 +171,7 @@ class GenericsResolutionTest {
     void testSuperWildcard(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             @Entity
             public class Test {
@@ -186,7 +186,7 @@ class GenericsResolutionTest {
     void testArrayOfGenerics(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             @Entity
             public class Test {
@@ -201,7 +201,7 @@ class GenericsResolutionTest {
     void testGenericMethodReturn(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             @Entity
             public class Test {
@@ -216,7 +216,7 @@ class GenericsResolutionTest {
     void testGenericMethodWithTypeParameter(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             @Entity
             public class Test {
@@ -231,7 +231,7 @@ class GenericsResolutionTest {
     void testStaticGenericField(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             @Entity
             public class Test {
@@ -246,7 +246,7 @@ class GenericsResolutionTest {
     void testDiamondOperator(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             import java.util.ArrayList;
             @Entity
@@ -262,7 +262,7 @@ class GenericsResolutionTest {
     void testRawTypeFallback(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             @Entity
             public class Test {
@@ -277,7 +277,7 @@ class GenericsResolutionTest {
     void testInterfaceGeneric(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             @Entity
             public interface Repository<T> {
@@ -295,7 +295,7 @@ class GenericsResolutionTest {
     void testEnumWithGeneric(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             @Entity
             public enum Status {
                 SUCCESS, FAILURE;
@@ -312,7 +312,7 @@ class GenericsResolutionTest {
     void testAnnotationWithGeneric(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.lang.annotation.*;
             @Entity
             @interface GenericAnnotation { }
@@ -329,7 +329,7 @@ class GenericsResolutionTest {
     void testConstructorGeneric(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             @Entity
             public class Test {
@@ -344,7 +344,7 @@ class GenericsResolutionTest {
     void testConstructorWithComplexGeneric(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.Map;
             import java.util.List;
             @Entity
@@ -360,7 +360,7 @@ class GenericsResolutionTest {
     void testFieldWithAnnotationOnGeneric(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             @Entity
             public class Test {
@@ -376,7 +376,7 @@ class GenericsResolutionTest {
     void testSymbolSolverResolvesGenericTypes(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             @Entity
             public class Test {
@@ -397,7 +397,7 @@ class GenericsResolutionTest {
     void testSymbolSolverResolvesNestedGenerics(@TempDir Path tempDir) throws Exception {
         String code = """
             package test;
-            import jakarta.persistence*;
+            import jakarta.persistence.*;
             import java.util.List;
             import java.util.Map;
             @Entity

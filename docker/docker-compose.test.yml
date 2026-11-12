@@ -1,0 +1,96 @@
+version: '3.8'
+
+services:
+  # PostgreSQL database for testing
+  postgres:
+    image: postgres:16-alpine
+    container_name: vaadin-test-postgres
+    environment:
+      POSTGRES_DB: vaadin_test
+      POSTGRES_USER: test_user
+      POSTGRES_PASSWORD: test_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_test_data:/var/lib/postgresql/data
+      - ./sql/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test_user -d vaadin_test"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - vaadin-test-network
+
+  # Spring Boot application for testing
+  spring-boot-app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.test
+    container_name: vaadin-test-spring-boot
+    environment:
+      SPRING_PROFILES_ACTIVE: test
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/vaadin_test
+      SPRING_DATASOURCE_USERNAME: test_user
+      SPRING_DATASOURCE_PASSWORD: test_password
+      SERVER_PORT: 8080
+      JAVA_OPTS: "-Xmx512m -Xms256m"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ../target:/app/target:ro
+      - tracing-agent-volume:/tracing-agent:ro
+    environment:
+      - JAVA_TOOL_OPTIONS=-javaagent:/tracing-agent/tracing-agent.jar=packages=com.backendmcp.
+    networks:
+      - vaadin-test-network
+
+  # Vaadin test runner (headless browser)
+  vaadin-test-runner:
+    image: playwright/java:v1.44.0
+    container_name: vaadin-test-runner
+    working_dir: /app
+    environment:
+      SPRING_BOOT_URL: http://spring-boot-app:8080
+      BASE_URL: http://spring-boot-app:8080
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+    volumes:
+      - ../src/test:/app/src/test:ro
+      - ../target:/app/target:ro
+      - ./playwright:/app/playwright:ro
+    depends_on:
+      spring-boot-app:
+        condition: service_started
+    networks:
+      - vaadin-test-network
+    entrypoint: ["/bin/bash", "-c"]
+    command: |
+      cd /app && \
+      npx playwright install chromium && \
+      mvn test -Dtest=*Vaadin* -DfailIfNoTests=false
+
+  # Mock SMTP server for email testing
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: vaadin-test-mailhog
+    ports:
+      - "1025:1025"  # SMTP
+      - "8025:8025"  # Web UI
+    networks:
+      - vaadin-test-network
+
+volumes:
+  postgres_test_data:
+  tracing-agent-volume:
+    driver: local
+    driver_opts:
+      type: none
+      device: ${PWD}/../target
+      o: bind
+
+networks:
+  vaadin-test-network:
+    driver: bridge

@@ -86,6 +86,7 @@ class CapabilityMapSmokeTest {
         Path backendDir = tempDir.resolve("backend");
         Path vaadinDir = tempDir.resolve("vaadin");
         Files.createDirectories(backendDir.resolve("com/example/controller"));
+        Files.createDirectories(backendDir.resolve("com/example/service"));
         Files.createDirectories(vaadinDir.resolve("com/example/view"));
 
         Files.writeString(backendDir.resolve("com/example/controller/TestController.java"), """

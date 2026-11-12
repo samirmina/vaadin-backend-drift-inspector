@@ -1,0 +1,285 @@
+openapi: 3.0.0
+info:
+  title: Vaadin Backend Drift Inspector API
+  version: 1.0.0
+  description: API for detecting drift between Spring Boot backend and Vaadin views
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Development server
+paths:
+  /drift:
+    post:
+      operationId: analyzeDrift
+      summary: Analyze drift between backend and frontend
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DriftAnalysisRequest'
+      responses:
+        '200':
+          description: Drift analysis completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriftReport'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearerAuth: []
+  /drift/incremental:
+    post:
+      operationId: analyzeDriftIncremental
+      summary: Analyze drift incrementally with caching
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncrementalDriftAnalysisRequest'
+      responses:
+        '200':
+          description: Incremental drift analysis completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriftReport'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+        - bearerAuth: []
+  /capability-map:
+    get:
+      operationId: generateCapabilityMap
+      summary: Generate C4 capability map
+      responses:
+        '200':
+          description: Capability map generated
+          content:
+            text/plain:
+              schema:
+                type: string
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+  /security/scan:
+    get:
+      operationId: runSecurityScan
+      summary: Run security intent analysis
+      responses:
+        '200':
+          description: Security scan completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecurityReport'
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+  /navigation:
+    get:
+      operationId: analyzeNavigation
+      summary: Analyze Vaadin navigation structure
+      responses:
+        '200':
+          description: Navigation analysis completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NavigationReport'
+        '500':
+          description: Internal server error
+      security:
+        - bearerAuth: []
+  /health:
+    get:
+      operationId: healthCheck
+      summary: Health check endpoint
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+components:
+  schemas:
+    DriftAnalysisRequest:
+      type: object
+      required:
+        - backendRoot
+        - vaadinRoot
+      properties:
+        backendRoot:
+          type: string
+          description: Path to backend source root
+          example: "./backend"
+        vaadinRoot:
+          type: string
+          description: Path to Vaadin source root
+          example: "./vaadin"
+        configFile:
+          type: string
+          description: Optional config file path
+          example: "drift-inspector.yaml"
+    IncrementalDriftAnalysisRequest:
+      allOf:
+        - $ref: '#/components/schemas/DriftAnalysisRequest'
+        - type: object
+          properties:
+            cacheDir:
+              type: string
+              description: Cache directory for incremental mode
+              example: ".drift-cache"
+    DriftReport:
+      type: object
+      properties:
+        orphanedVaadinBindings:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrphanedBinding'
+        missingUiForBackendFeatures:
+          type: array
+          items:
+            $ref: '#/components/schemas/MissingUiFeature'
+        structuralIssues:
+          type: array
+          items:
+            $ref: '#/components/schemas/StructuralIssue'
+        summary:
+          type: string
+    OrphanedBinding:
+      type: object
+      properties:
+        viewClass:
+          type: string
+        fieldName:
+          type: string
+        propertyPath:
+          type: string
+        reason:
+          type: string
+    MissingUiFeature:
+      type: object
+      properties:
+        endpoint:
+          type: string
+        httpMethod:
+          type: string
+        controllerClass:
+          type: string
+        reason:
+          type: string
+    StructuralIssue:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [MISSING_CONTROLLER, MISSING_SERVICE, MISSING_REPOSITORY, MISSING_ENTITY, INVALID_DTO, NAMING_CONVENTION]
+        message:
+          type: string
+        element:
+          type: string
+        severity:
+          type: string
+          enum: [ERROR, WARNING, INFO]
+    ErrorResponse:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        message:
+          type: string
+        path:
+          type: string
+    SecurityReport:
+      type: object
+      properties:
+        totalFindings:
+          type: integer
+        criticalCount:
+          type: integer
+        highCount:
+          type: integer
+        mediumCount:
+          type: integer
+        lowCount:
+          type: integer
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/SecurityFinding'
+    SecurityFinding:
+      type: object
+      properties:
+        category:
+          type: string
+          enum: [INJECTION, AUTHENTICATION, AUTHORIZATION, DATA_EXPOSURE, CRYPTOGRAPHY, CONFIGURATION]
+        severity:
+          type: string
+          enum: [CRITICAL, HIGH, MEDIUM, LOW]
+        file:
+          type: string
+        line:
+          type: integer
+        description:
+          type: string
+        rule:
+          type: string
+    NavigationReport:
+      type: object
+      properties:
+        totalPages:
+          type: integer
+        pagesWithNavigation:
+          type: integer
+        pagesWithProfessionalLayout:
+          type: integer
+        pagesWithResponsiveLayout:
+          type: integer
+        pagesWithTheming:
+          type: integer
+        totalInteractiveElements:
+          type: integer
+        totalNavigationComponents:
+          type: integer
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN]
+        timestamp:
+          type: string
+          format: date-time
+        version:
+          type: string
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+security:
+  - bearerAuth: []

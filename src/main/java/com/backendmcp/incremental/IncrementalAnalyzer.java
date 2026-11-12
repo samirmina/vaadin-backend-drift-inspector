@@ -34,13 +34,17 @@ public class IncrementalAnalyzer implements AutoCloseable {
         boolean fallback = false;
         try {
             dbCache = new MapDBCache(cacheDir);
-        } catch (Exception e) {
-            System.err.println("MapDB initialization failed, using in-memory fallback: " + e.getMessage());
+        } catch (Throwable e) {
+            handleConstructorException(e);
             dbCache = null;
             fallback = true;
         }
         this.mapDbCache = dbCache;
         this.useFallback = fallback;
+    }
+
+    protected void handleConstructorException(Throwable e) {
+        System.err.println("MapDB initialization failed, using in-memory fallback: " + e.getMessage());
     }
 
     public static IncrementalAnalyzer createDefault(Path projectRoot, DriftInspectorConfig config) {
@@ -72,7 +76,7 @@ public class IncrementalAnalyzer implements AutoCloseable {
         return report;
     }
 
-    private Set<String> detectChanges(Path root, String prefix) {
+    protected Set<String> detectChanges(Path root, String prefix) {
         Set<String> changed = new HashSet<>();
         if (!Files.exists(root)) return changed;
 
@@ -95,23 +99,32 @@ public class IncrementalAnalyzer implements AutoCloseable {
                 }
             });
         } catch (IOException e) {
-            System.err.println("Error walking " + root + ": " + e.getMessage());
+            handleDetectChangesIOException(e, root);
         }
         return changed;
     }
 
-    private String computeContentHash(Path file) {
+    protected void handleDetectChangesIOException(IOException e, Path root) {
+        System.err.println("Error walking " + root + ": " + e.getMessage());
+    }
+
+    protected String computeContentHash(Path file) {
         try {
             byte[] content = Files.readAllBytes(file);
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] hash = md.digest(content);
             return bytesToHex(hash);
-        } catch (Exception e) {
+        } catch (Throwable e) {
+            handleComputeContentHashException(e);
             return "";
         }
     }
 
-    private String bytesToHex(byte[] bytes) {
+    protected void handleComputeContentHashException(Throwable e) {
+        // Return empty hash on failure
+    }
+
+    protected String bytesToHex(byte[] bytes) {
         StringBuilder sb = new StringBuilder();
         for (byte b : bytes) {
             sb.append(String.format("%02x", b));
@@ -131,44 +144,56 @@ public class IncrementalAnalyzer implements AutoCloseable {
         try {
             Path reportCache = cacheDir.resolve("report.cache");
             Files.writeString(reportCache, "cached");
-        } catch (IOException e) {
-            System.err.println("Failed to cache report: " + e.getMessage());
+        } catch (Throwable e) {
+            handleUpdateCacheIOException(e);
         }
+    }
+
+    protected void handleUpdateCacheIOException(Throwable e) {
+        System.err.println("Failed to cache report: " + e.getMessage());
     }
 
     private void saveCache() {
         if (mapDbCache != null) {
             try {
                 mapDbCache.commit();
-            } catch (Exception e) {
+            } catch (Throwable e) {
                 System.err.println("MapDB commit failed: " + e.getMessage());
             }
         }
     }
 
-    private MapDBCache.FileCacheEntry getCacheEntrySafe(String key) {
+    protected MapDBCache.FileCacheEntry getCacheEntrySafe(String key) {
         if (useFallback || mapDbCache == null || mapDbCache.isCorrupted()) {
             return fallbackCache.get(key);
         }
         try {
             return mapDbCache.get(key);
-        } catch (Exception e) {
-            System.err.println("MapDB read failed, switching to fallback: " + e.getMessage());
+        } catch (Throwable e) {
+            handleGetCacheEntrySafeException(e, key);
             return fallbackCache.get(key);
         }
     }
 
-    private void putCacheEntrySafe(String key, MapDBCache.FileCacheEntry entry) {
+    protected void handleGetCacheEntrySafeException(Throwable e, String key) {
+        System.err.println("MapDB read failed, switching to fallback: " + e.getMessage());
+    }
+
+    protected void putCacheEntrySafe(String key, MapDBCache.FileCacheEntry entry) {
         if (useFallback || mapDbCache == null || mapDbCache.isCorrupted()) {
             fallbackCache.put(key, entry);
         } else {
             try {
                 mapDbCache.put(key, entry);
-            } catch (Exception e) {
-                System.err.println("MapDB write failed, switching to fallback: " + e.getMessage());
+            } catch (Throwable e) {
+                handlePutCacheEntrySafeException(e, key);
                 fallbackCache.put(key, entry);
             }
         }
+    }
+
+    protected void handlePutCacheEntrySafeException(Throwable e, String key) {
+        System.err.println("MapDB write failed, switching to fallback: " + e.getMessage());
     }
 
     @Override
@@ -176,9 +201,13 @@ public class IncrementalAnalyzer implements AutoCloseable {
         if (mapDbCache != null) {
             try {
                 mapDbCache.close();
-            } catch (Exception e) {
-                System.err.println("MapDB close failed: " + e.getMessage());
+            } catch (Throwable e) {
+                handleCloseException(e);
             }
         }
+    }
+
+    protected void handleCloseException(Throwable e) {
+        System.err.println("MapDB close failed: " + e.getMessage());
     }
 }

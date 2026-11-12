@@ -8,16 +8,18 @@
 
 ## Features
 
-| Feature | Description |
-|---------|-------------|
-| **Backend Analysis** | Controllers, Services, Entities, DTOs, Enums |
-| **Vaadin Analysis** | Views, Components, Binders, Grids, Navigation |
-| **Drift Detection** | Orphaned bindings, Missing UI, Structural issues |
-| **Incremental Analysis** | MapDB cache (SHA-256 + mtime), corruption handling |
-| **Capability Map** | C4 diagrams via Mermaid for draw.io |
-| **Security Intent** | 8 categories, semgrep_mcp integration |
-| **Data Flow Analysis** | N+1, @Transactional, Lazy loading |
-| **User Flow** | RouterLink, Anchor, Button navigation graphs |
+| Feature | Description | Coverage |
+|---------|-------------|----------|
+| **Backend Analysis** | Controllers, Services, Entities, DTOs, Enums | 84% / 68% |
+| **Vaadin Analysis** | Views, Components, Binders, Grids, Navigation | 95% / 82% |
+| **Drift Detection** | Orphaned bindings, Missing UI, Structural issues | 100% / 100% |
+| **Incremental Analysis** | MapDB cache (SHA-256 + mtime), corruption handling | 89% / 73% |
+| **Capability Map** | C4 diagrams via Mermaid for draw.io | 100% / 100% |
+| **Security Intent** | 8 categories, semgrep_mcp integration | 98% / 89% |
+| **Data Flow Analysis** | N+1, @Transactional, Lazy loading | 98% / 84% |
+| **User Flow** | RouterLink, Anchor, Button navigation graphs (Mermaid) | 95% / 82% |
+| **Configuration** | YAML/JSON with validation | 100% / 100% |
+| **Report Generation** | JSON, TEXT, MERMAID output | 100% / 100% |
 
 ## Quick Start
 
@@ -48,10 +50,69 @@ Create `drift-inspector.yaml` in project root:
 
 ```yaml
 exclude:
-  paths: ["**/actuator/**", "**/health/**", "**/metrics/**"]
-  methods: ["count*", "findById", "findAll*"]
+  paths:
+    - "**/actuator/**"
+    - "**/health/**"
+    - "**/metrics/**"
+    - "**/swagger/**"
+    - "**/api-docs/**"
+    - "**/h2-console/**"
+  methods:
+    - "count*"
+    - "findById"
+    - "findAll*"
+    - "search"
+    - "exists*"
+  fields:
+    - "version"
+    - "createdAt"
+    - "updatedAt"
+    - "password"
+    - "secret"
+    - "token"
 severity:
+  ENTITY_FIELD: "MEDIUM"
   ORPHANED_BINDING: "CRITICAL"
+  SERVICE_METHOD: "MEDIUM"
+  CONTROLLER_ENDPOINT: "HIGH"
+output:
+  file: "drift-report.json"
+  format: "JSON"      # JSON, TEXT, MERMAID
+  prettyPrint: true
+annotation:
+  enabled: true
+  className: "com.backendmcp.annotation.NeedsVaadinView"
+```
+
+### Configuration Options
+
+| Section | Option | Type | Default | Description |
+|---------|--------|------|---------|-------------|
+| **exclude.paths** | Array of glob patterns | List<String> | See above | Paths to exclude from analysis (e.g., actuator, health endpoints) |
+| **exclude.methods** | Array of method name patterns | List<String> | See above | Method names to exclude (wildcards supported, e.g., `count*`, `findById`) |
+| **exclude.fields** | Array of field names | List<String> | See above | Field names to exclude from drift detection (e.g., `version`, `password`) |
+| **severity.ENTITY_FIELD** | LOW \| MEDIUM \| HIGH \| CRITICAL | String | MEDIUM | Severity for entity field drift |
+| **severity.ORPHANED_BINDING** | LOW \| MEDIUM \| HIGH \| CRITICAL | String | CRITICAL | Severity for orphaned Vaadin binder bindings |
+| **severity.SERVICE_METHOD** | LOW \| MEDIUM \| HIGH \| CRITICAL | String | MEDIUM | Severity for service method drift |
+| **severity.CONTROLLER_ENDPOINT** | LOW \| MEDIUM \| HIGH \| CRITICAL | String | HIGH | Severity for controller endpoint drift |
+| **output.file** | Path string | String | drift-report.json | Output file path |
+| **output.format** | JSON \| TEXT \| MERMAID | String | JSON | Output format |
+| **output.prettyPrint** | true \| false | Boolean | true | Pretty-print JSON output |
+| **annotation.enabled** | true \| false | Boolean | true | Enable `@NeedsVaadinView` annotation generation |
+| **annotation.className** | Fully qualified class name | String | com.backendmcp.annotation.NeedsVaadinView | Annotation class to use/generate |
+
+### Validation
+
+Invalid configs fail fast with clear messages:
+- Severity values must be one of: LOW, MEDIUM, HIGH, CRITICAL (case-insensitive)
+- Output format must be one of: JSON, TEXT, MERMAID (case-insensitive)
+- `annotation.className` is required when `annotation.enabled: true`
+
+Example error:
+```
+Config validation failed for drift-inspector.yaml:
+  - ENTITY_FIELD must be one of: [LOW, MEDIUM, HIGH, CRITICAL]
+  - output.format must be one of: [JSON, TEXT, MERMAID]
 ```
 
 ## MCP Integration (stdio)
@@ -112,7 +173,7 @@ Backend (Spring)          Vaadin (Frontend)
 ## Testing
 
 ```bash
-# All tests
+# All tests (1200+ tests passing)
 ./mvnw test
 
 # Specific modules
@@ -122,6 +183,26 @@ Backend (Spring)          Vaadin (Frontend)
 ./mvnw test -Dtest=CapabilityMapSmokeTest
 ./mvnw test -Dtest=UserFlowSmokeTest,VaadinComponentSmokeTest
 ```
+
+## Coverage Status (JaCoCo)
+
+| Package | Line Coverage | Branch Coverage | Status |
+|---------|---------------|-----------------|--------|
+| `com.backendmcp.model` | 100% | 100% | ✅ |
+| `com.backendmcp.capability` | 100% | 100% | ✅ |
+| `com.backendmcp.drift` | 100% | 100% | ✅ |
+| `com.backendmcp.config` | 100% | 100% | ✅ |
+| `com.backendmcp.report` | 100% | 100% | ✅ |
+| `com.backendmcp.vaadin` | 95% | 82% | 🔧 In progress |
+| `com.backendmcp.security` | 98% | 89% | 🔧 In progress |
+| `com.backendmcp.dataflow` | 98% | 84% | 🔧 In progress |
+| `com.backendmcp.backend` | 84% | 68% | ⚠️ Structural gaps |
+| `com.backendmcp.incremental` | 89% | 73% | ⚠️ Structural gaps |
+| `com.backendmcp.analysis` | 93% | 85% | ⚠️ Structural gaps |
+
+**Overall: 89% line / 82% branch**
+
+Structural gaps (lambdas, `System.exit`, `IllegalAccessError`, JavaParser type solver) documented in JaCoCo reports.
 
 ## License
 
