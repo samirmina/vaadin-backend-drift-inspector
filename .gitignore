@@ -42,3 +42,7 @@ dependency-reduced-pom.xml
 
 # Local config
 drift-inspector.yaml
+
+# Settings & planning docs
+.github/settings/settings.xml
+planned User Intent + Hardening.txt
