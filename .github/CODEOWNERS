@@ -1,0 +1,15 @@
+# Global code owners
+* @samirmina
+
+# Critical backend areas
+/src/main/java/com/backendmcp/mcp/ @samirmina
+/src/main/java/com/backendmcp/security/ @samirmina
+/src/main/java/com/backendmcp/drift/ @samirmina
+
+# CI/CD configuration
+/.github/workflows/ @samirmina
+
+# Configuration files
+/pom.xml @samirmina
+/docker-compose.yml @samirmina
+/drift-inspector.yaml @samirmina

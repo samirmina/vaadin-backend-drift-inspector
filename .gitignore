@@ -18,11 +18,15 @@ target/
 .drift-cache/
 *.cache
 
-# Test artifacts
+# Test artifacts & generated reports
 test-*.json
 debug-*.json
 integration-*.json
 final-report.json
+drift-report.json
+test-nav.json
+test-report.json
+annotation-test.json
 
 # Temporary files
 *.tmp
