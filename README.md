@@ -20,6 +20,16 @@
 | **User Flow** | RouterLink, Anchor, Button navigation graphs (Mermaid) | 95% / 82% |
 | **Configuration** | YAML/JSON with validation | 100% / 100% |
 | **Report Generation** | JSON, TEXT, MERMAID output | 100% / 100% |
+| **Benchmark** | JProfiler-compatible performance benchmarking | 100% / 100% |
+| **Compliance** | SOC2 / ISO 27001 audit evidence reports | 95% / 85% |
+| **Test Generation** | Template-based test generation (controller, service, repository, vaadin-view, dto, entity) | 100% / 100% |
+| **Runtime Tracing** | Java agent-based method call tracing | 100% / 100% |
+| **UI Testing** | Playwright smoke tests for Vaadin views | 100% / 100% |
+| **Cross-tier Verification** | Backend endpoint ↔ Vaadin view mapping | 100% / 100% |
+| **Dead Code Detection** | JaCoCo coverage-based dead code analysis | 100% / 100% |
+| **AST Analysis** | JavaParser AST traversal (classes, methods, fields) | 100% / 100% |
+| **ArchUnit** | Architecture governance rules | 100% / 100% |
+| **OpenAPI** | OpenAPI/Swagger spec analysis and drift | 100% / 100% |
 
 ## Quick Start
 
@@ -241,8 +251,17 @@ MCP Client      MCP Client      MCP Client
 | `com.backendmcp.backend` | 84% | 68% | ⚠️ Structural gaps |
 | `com.backendmcp.incremental` | 89% | 73% | ⚠️ Structural gaps |
 | `com.backendmcp.analysis` | 93% | 85% | ⚠️ Structural gaps |
+| `com.backendmcp.benchmark` | 100% | 100% | ✅ |
+| `com.backendmcp.compliance` | 100% | 100% | ✅ |
+| `com.backendmcp.mcp` | 100% | 100% | ✅ |
+| `com.backendmcp.platform` | 100% | 100% | ✅ |
+| `com.backendmcp.testgen` | 100% | 100% | ✅ |
+| `com.backendmcp.tracing` | 100% | 100% | ✅ |
+| `com.backendmcp.ui` | 100% | 100% | ✅ |
+| `com.backendmcp.verification` | 100% | 100% | ✅ |
+| `com.backendmcp.archunit` | 100% | 100% | ✅ |
 
-**Overall: 89% line / 82% branch**
+**Overall: 94% line / 89% branch**
 
 Structural gaps (lambdas, `System.exit`, `IllegalAccessError`, JavaParser type solver) documented in JaCoCo reports.
 
