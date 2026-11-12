@@ -27,22 +27,26 @@
 # Build
 ./mvnw clean package -DskipTests
 
-# Run (standalone JAR)
-java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar \
+# Run MCP server (default mode — stdout carries ONLY JSON-RPC)
+java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar
+
+# Run picocli CLI (behind --cli flag)
+java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar --cli \
   /path/to/backend /path/to/vaadin \
   --incremental --capability-map --security-scan --user-flow -o json
 ```
 
-### CLI Options
+### CLI Options (`--cli` mode)
 
 | Flag | Description |
 |------|-------------|
+| `--cli` | Run picocli CLI instead of MCP stdio server |
 | `--incremental` | Enable MapDB cache (SHA-256 + mtime) |
 | `--capability-map` | Generate C4 Mermaid diagram |
 | `--security-scan` | Run 8-category security analysis |
 | `--user-flow` | Generate navigation graph (Mermaid) |
 | `-o json|text|mermaid` | Output format |
-| `-c <config>` | Config file path |
+| `-c <config>` | Config file path (default: drift-inspector.yaml) |
 
 ## Configuration
 
@@ -117,14 +121,33 @@ Config validation failed for drift-inspector.yaml:
 
 ## MCP Integration (stdio)
 
-Add to `pom.xml`:
+The project exposes a Spring AI MCP server over stdio JSON-RPC. The default entry point
+(`java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar`) starts the MCP
+stdout carries ONLY JSON-RPC messages as required by the MCP stdio transport; console logging
+is routed to stderr and the Spring Boot banner is disabled.
+
+**Dependencies** (already declared in `pom.xml`):
 ```xml
 <dependency>
-  <groupId>io.modelcontextprotocol</groupId>
-  <artifactId>mcp-java-server</artifactId>
-  <version>0.5.0</version>
+  <groupId>org.springframework.ai</groupId>
+  <artifactId>spring-ai-starter-mcp-server</artifactId>
+  <version>1.0.8</version>
+</dependency>
+<dependency>
+  <groupId>org.springframework.ai</groupId>
+  <artifactId>spring-ai-mcp</artifactId>
+  <version>1.0.8</version>
 </dependency>
 ```
+
+**26 tools are registered** (see `McpToolsConfig`): `analyze_drift`, `analyze_drift_incremental`,
+`generate_capability_map`, `security_scan`, `analyze_navigation`, `analyze_dataflow`,
+`analyze_openapi`, `analyze_openapi_drift`, `analyze_backend`, `analyze_vaadin_full`,
+`analyze_user_flow`, `generate_json_report`, `analyze_platform`, `build_project`,
+`test_project`, `collect_coverage`, `trace_runtime`, `trace_runtime_jar`, `test_vaadin_ui`,
+`verify_cross_tier`, `detect_dead_code`, `analyze_archunit` (and category variants:
+`analyze_archunit_transaction`, `analyze_archunit_security`, `analyze_archunit_repository`,
+`analyze_archunit_architecture`).
 
 Configure Claude Desktop (`claude_desktop_config.json`):
 ```json
@@ -136,6 +159,14 @@ Configure Claude Desktop (`claude_desktop_config.json`):
     }
   }
 }
+```
+
+**CLI mode** — The picocli CLI (`--incremental`, `--capability-map`, `--security-scan`,
+`--user-flow`, `-o json|text|mermaid`) is available behind the `--cli` flag:
+```bash
+java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar --cli \
+  --incremental --capability-map --security-scan -o json \
+  /path/to/backend /path/to/vaadin
 ```
 
 ## Architecture
@@ -151,16 +182,27 @@ Backend (Spring)          Vaadin (Frontend)
      │                         │
      └──────────┬──────────────┘
                 ▼
-        ┌─────────────┐
-        │DriftDetector│
-        └──────┬──────┘
-               │
+         ┌─────────────┐
+         │DriftDetector│
+         └──────┬──────┘
+                │
     ┌──────────┼──────────┐
     ▼          ▼          ▼
 ┌─────────┐ ┌─────────┐ ┌─────────┐
 │Security │ │DataFlow │ │Capability│
 │Intent   │ │Analyzer │ │Map      │
 └─────────┘ └─────────┘ └─────────┘
+                │
+                ▼
+         ┌─────────────┐
+         │StdioMcpServer│
+         │(MCP stdio)   │
+         └─────────────┘
+                │
+    ┌──────────┼──────────┐
+    ▼          ▼          ▼
+MCP Client      MCP Client      MCP Client
+(Claude Desktop) (IDE)       (Custom)
 ```
 
 ## Hardening Checklist
@@ -173,7 +215,7 @@ Backend (Spring)          Vaadin (Frontend)
 ## Testing
 
 ```bash
-# All tests (1200+ tests passing)
+# All tests (1548+ tests passing)
 ./mvnw test
 
 # Specific modules
