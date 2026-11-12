@@ -1,7 +1,0 @@
-**MCP Functional Specification: The Backend-Driven Drift & Cleanup Inspector**
-
-* **Core Role:** Act as a localized MCP tool whose sole authority is the updated Backend (acting as the absolute Source of Truth). It inspects the Frontend against this new Backend state to enforce synchronization.
-* **Functionality 1 - Orphaned Frontend Detection (The Cleanup Engine):** Scan the Frontend codebase to identify and list all dead elements—such as UI components, buttons, views, or API calls—that reference endpoints, functions, or schemas recently removed or altered by the Backend, ensuring the Frontend is actively cleaned up.
-* **Functionality 2 - Unrepresented Backend Feature Mapping (The Missing UI Engine):** Scan newly introduced Backend endpoints, parameters, and business logic functions to identify which ones lack UI representation, generating an explicit checklist of what needs to be built on the Frontend.
-* **Functionality 3 - Localized AST & Static Health Check:** Execute lightweight Abstract Syntax Tree (AST) parsing on both codebases to detect dead code, unused functions, and structural mismatches instantly without running a heavy build process.
-* **Output Standard:** Return a clean, precise, and actionable JSON-structured report separating "Frontend elements to delete/purge" from "New backend features requiring UI integration."
