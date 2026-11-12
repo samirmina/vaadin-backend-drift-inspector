@@ -35,3 +35,6 @@ Thumbs.db
 
 # Documentation (generated)
 dependency-reduced-pom.xml
+
+# Local config
+drift-inspector.yaml
