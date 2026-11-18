@@ -4,13 +4,14 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.EvaluationResult;
+import com.tngtech.archunit.lang.FailureReport;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
-import java.util.stream.Collectors;
 
 /**
  * Utility class to run ArchUnit rules against a target project.
@@ -28,7 +29,7 @@ public final class ArchUnitRuleRunner {
         if (!targetClasses.toFile().exists()) {
             targetClasses = projectRoot.resolve("build").resolve("classes").resolve("java").resolve("main");
         }
-        
+
         return new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_ARCHIVES)
@@ -42,36 +43,10 @@ public final class ArchUnitRuleRunner {
     public static List<String> checkRule(JavaClasses classes, ArchRule rule, String ruleName) {
         List<String> violations = new ArrayList<>();
         try {
-            var result = rule.evaluate(classes);
+            EvaluationResult result = rule.evaluate(classes);
             if (result.hasViolation()) {
-                try {
-                    var violationsMethod = result.getClass().getMethod("getViolations");
-                    var violationsCollection = (Iterable<?>) violationsMethod.invoke(result);
-                    for (var violation : violationsCollection) {
-                        var msgMethod = violation.getClass().getMethod("getMessage");
-                        violations.add((String) msgMethod.invoke(violation));
-                    }
-                } catch (Exception e1) {
-                    try {
-                        var violationsMethod = result.getClass().getMethod("violations");
-                        var violationsStream = (java.util.stream.Stream<?>) violationsMethod.invoke(result);
-                        violationsStream.forEach(v -> {
-                            try {
-                                var msgMethod = v.getClass().getMethod("getMessage");
-                                violations.add((String) msgMethod.invoke(v));
-                            } catch (Exception e) {
-                                violations.add(v.toString());
-                            }
-                        });
-                    } catch (Exception e2) {
-                        String resultStr = result.toString();
-                        if (resultStr != null && !resultStr.isEmpty() && !resultStr.equals("EvaluationResult")) {
-                            violations.add(resultStr);
-                        } else {
-                            violations.add("Rule violated: " + ruleName);
-                        }
-                    }
-                }
+                FailureReport failureReport = result.getFailureReport();
+                violations.addAll(failureReport.getDetails());
             }
         } catch (Exception e) {
             violations.add("Error evaluating rule '" + ruleName + "': " + e.getMessage());

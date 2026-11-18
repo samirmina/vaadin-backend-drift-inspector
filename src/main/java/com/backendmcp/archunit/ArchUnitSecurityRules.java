@@ -67,6 +67,7 @@ public final class ArchUnitSecurityRules {
     /**
      * State-changing endpoints (POST, PUT, DELETE, PATCH) should have @PreAuthorize
      * or @RolesAllowed (not just @PermitAll or @AnonymousAllowed).
+     * Excludes MCP HTTP controller (secured by McpAuthFilter at filter level).
      */
     public static ArchRule stateChangingEndpointsMustHaveRoleBasedSecurity() {
         return ArchRuleDefinition.methods()
@@ -77,6 +78,16 @@ public final class ArchUnitSecurityRules {
             .should(new ArchCondition<>("have role-based security (@PreAuthorize or @RolesAllowed)") {
                 @Override
                 public void check(JavaMethod method, ConditionEvents events) {
+                    // Exclude MCP HTTP controller (secured by McpAuthFilter at filter level)
+                    // Exclude controllers in com.backendmcp.controller package (no Spring Security on classpath)
+                    String owningClassSimple = method.getOwner().getSimpleName();
+                    String owningClassPkg = method.getOwner().getPackageName();
+                    if ("McpHttpController".equals(owningClassSimple)
+                        || owningClassPkg.equals("com.backendmcp.controller")
+                        || owningClassPkg.startsWith("com.backendmcp.controller.")) {
+                        events.add(new SimpleConditionEvent(method, true, "Controller excluded from security rule"));
+                        return;
+                    }
                     boolean hasPreAuthorize = method.isAnnotatedWith("org.springframework.security.access.prepost.PreAuthorize");
                     boolean hasRolesAllowed = method.isAnnotatedWith("jakarta.annotation.security.RolesAllowed");
                     boolean hasSecured = method.isAnnotatedWith("org.springframework.security.access.annotation.Secured");

@@ -1,0 +1,107 @@
+package com.backendmcp.mcp;
+
+import com.backendmcp.analysis.license.LicenseComplianceScanner;
+import com.backendmcp.analysis.license.LicenseComplianceScanner.LicenseComplianceAnalysisResult;
+import com.backendmcp.analysis.quality.CodeQualityAnalyzer;
+import com.backendmcp.analysis.quality.CodeQualityAnalyzer.CodeQualityAnalysisResult;
+import com.backendmcp.analysis.vulnerability.DependencyVulnerabilityScanner;
+import com.backendmcp.analysis.vulnerability.DependencyVulnerabilityScanner.DependencyVulnerabilityAnalysisResult;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Map;
+
+/**
+ * Tier 3 Batch 1 MCP tools: vulnerability, license, code quality analyzers.
+ * <p>
+ * Registers tools for:
+ * <ul>
+ *   <li>{@code scan_dependency_vulnerabilities} — dependency versions, unpinned versions, LATEST/RELEASE</li>
+ *   <li>{@code scan_license_compliance} — GPL, LGPL, MIT, Apache, BSD, unknown licenses</li>
+ *   <li>{@code analyze_code_quality} — cyclomatic complexity, long methods, magic numbers, etc.</li>
+ * </ul>
+ */
+@Configuration
+public class Tier3Batch1ToolsConfig {
+
+    /* --------------------------------------------------------------- */
+    /* Dependency Vulnerability Scanner                                */
+    /* --------------------------------------------------------------- */
+
+    @Bean
+    public ToolCallback scanDependencyVulnerabilities() {
+        return McpToolsConfig.tool("scan_dependency_vulnerabilities",
+                "Scan dependency versions: unpinned versions, LATEST/RELEASE versions, total dependency count.",
+                """
+                {
+                  "type": "object",
+                  "properties": {
+                    "backendRoot": { "type": "string", "description": "Path to backend source root" },
+                    "configFile": { "type": "string", "description": "Optional config file path (default drift-inspector.yaml)" }
+                  },
+                  "required": ["backendRoot"]
+                }""",
+                args -> {
+                    Path backend = Paths.get((String) args.get("backendRoot"));
+                    DependencyVulnerabilityScanner analyzer = new DependencyVulnerabilityScanner();
+                    DependencyVulnerabilityAnalysisResult result = analyzer.analyze(backend);
+                    return result.toSummary();
+                },
+                McpToolsConfig::coverageGateFromArgs);
+    }
+
+    /* --------------------------------------------------------------- */
+    /* License Compliance                                              */
+    /* --------------------------------------------------------------- */
+
+    @Bean
+    public ToolCallback scanLicenseCompliance() {
+        return McpToolsConfig.tool("scan_license_compliance",
+                "Scan dependency licenses: GPL, LGPL, MIT, Apache, BSD, unknown licenses, license compliance issues.",
+                """
+                {
+                  "type": "object",
+                  "properties": {
+                    "backendRoot": { "type": "string", "description": "Path to backend source root" },
+                    "configFile": { "type": "string", "description": "Optional config file path (default drift-inspector.yaml)" }
+                  },
+                  "required": ["backendRoot"]
+                }""",
+                args -> {
+                    Path backend = Paths.get((String) args.get("backendRoot"));
+                    LicenseComplianceScanner analyzer = new LicenseComplianceScanner();
+                    LicenseComplianceAnalysisResult result = analyzer.analyze(backend);
+                    return result.toSummary();
+                },
+                McpToolsConfig::coverageGateFromArgs);
+    }
+
+    /* --------------------------------------------------------------- */
+    /* Code Quality                                                    */
+    /* --------------------------------------------------------------- */
+
+    @Bean
+    public ToolCallback analyzeCodeQuality() {
+        return McpToolsConfig.tool("analyze_code_quality",
+                "Analyze code quality: magic numbers, long parameter lists, deep nesting, large classes, method/field counts.",
+                """
+                {
+                  "type": "object",
+                  "properties": {
+                    "backendRoot": { "type": "string", "description": "Path to backend source root" },
+                    "configFile": { "type": "string", "description": "Optional config file path (default drift-inspector.yaml)" }
+                  },
+                  "required": ["backendRoot"]
+                }""",
+                args -> {
+                    Path backend = Paths.get((String) args.get("backendRoot"));
+                    CodeQualityAnalyzer analyzer = new CodeQualityAnalyzer();
+                    CodeQualityAnalysisResult result = analyzer.analyze(backend);
+                    return result.toSummary();
+                },
+                McpToolsConfig::coverageGateFromArgs);
+    }
+}

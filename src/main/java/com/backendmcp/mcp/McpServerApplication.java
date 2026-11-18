@@ -16,6 +16,11 @@ import org.springframework.ai.mcp.server.autoconfigure.McpServerAutoConfiguratio
  * MCP clients (e.g. Claude Desktop) connect via {@code java -jar vaadin-backend-drift-inspector-*.jar}.
  * The banner is disabled and logging is routed to stderr so that stdout carries
  * ONLY JSON-RPC messages, as required by the MCP stdio transport.
+ * <p>
+ * JPA entities, repositories, and DTOs are defined in {@code com.backendmcp.model},
+ * {@code com.backendmcp.repository}, and {@code com.backendmcp.dto} for future
+ * persistence needs; they are not activated at runtime since this server runs
+ * exclusively over stdio transport.
  */
 @SpringBootApplication(exclude = {McpServerAutoConfiguration.class})
 public class McpServerApplication {

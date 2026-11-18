@@ -304,4 +304,104 @@ class TargetProjectTest {
         assertThat(project.get().name()).isEqualTo("groovy-project");
         assertThat(project.get().version()).isEqualTo("1.5.0");
     }
+
+    @Test
+    void discover_mavenMultiModule_discoversSubModules() throws Exception {
+        String parentPom = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <project>
+                <modelVersion>4.0.0</modelVersion>
+                <groupId>com.test</groupId>
+                <artifactId>multi-module-parent</artifactId>
+                <version>1.0.0</version>
+                <packaging>pom</packaging>
+                <modules>
+                    <module>module-a</module>
+                    <module>module-b</module>
+                </modules>
+            </project>
+            """;
+        String moduleAPom = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <project>
+                <modelVersion>4.0.0</modelVersion>
+                <parent>
+                    <groupId>com.test</groupId>
+                    <artifactId>multi-module-parent</artifactId>
+                    <version>1.0.0</version>
+                </parent>
+                <artifactId>module-a</artifactId>
+            </project>
+            """;
+        String moduleBPom = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <project>
+                <modelVersion>4.0.0</modelVersion>
+                <parent>
+                    <groupId>com.test</groupId>
+                    <artifactId>multi-module-parent</artifactId>
+                    <version>1.0.0</version>
+                </parent>
+                <artifactId>module-b</artifactId>
+            </project>
+            """;
+        
+        Files.writeString(tempDir.resolve("pom.xml"), parentPom);
+        Files.createDirectories(tempDir.resolve("module-a"));
+        Files.writeString(tempDir.resolve("module-a/pom.xml"), moduleAPom);
+        Files.createDirectories(tempDir.resolve("module-b"));
+        Files.writeString(tempDir.resolve("module-b/pom.xml"), moduleBPom);
+
+        Optional<TargetProject> project = TargetProject.discover(tempDir);
+
+        assertThat(project).isPresent();
+        assertThat(project.get().name()).isEqualTo("multi-module-parent");
+        assertThat(project.get().subModules()).hasSize(2);
+        
+        List<TargetProject> allProjects = project.get().allProjects();
+        assertThat(allProjects).hasSize(3); // parent + 2 modules
+        
+        List<String> allNames = allProjects.stream().map(TargetProject::name).toList();
+        assertThat(allNames).containsExactlyInAnyOrder("multi-module-parent", "module-a", "module-b");
+    }
+
+    @Test
+    void discover_mavenMultiModule_subModule_findsNestedModule() throws Exception {
+        String parentPom = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <project>
+                <modelVersion>4.0.0</modelVersion>
+                <groupId>com.test</groupId>
+                <artifactId>parent</artifactId>
+                <version>1.0.0</version>
+                <packaging>pom</packaging>
+                <modules>
+                    <module>module-a</module>
+                </modules>
+            </project>
+            """;
+        String moduleAPom = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <project>
+                <modelVersion>4.0.0</modelVersion>
+                <parent>
+                    <groupId>com.test</groupId>
+                    <artifactId>parent</artifactId>
+                    <version>1.0.0</version>
+                </parent>
+                <artifactId>module-a</artifactId>
+            </project>
+            """;
+        
+        Files.writeString(tempDir.resolve("pom.xml"), parentPom);
+        Files.createDirectories(tempDir.resolve("module-a"));
+        Files.writeString(tempDir.resolve("module-a/pom.xml"), moduleAPom);
+
+        Optional<TargetProject> project = TargetProject.discover(tempDir);
+
+        assertThat(project).isPresent();
+        Optional<TargetProject> subModule = project.get().subModule("module-a");
+        assertThat(subModule).isPresent();
+        assertThat(subModule.get().name()).isEqualTo("module-a");
+    }
 }

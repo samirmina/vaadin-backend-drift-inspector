@@ -50,7 +50,13 @@ public class ConfigLoader {
         if (config.annotation.enabled && (config.annotation.className == null || config.annotation.className.isBlank())) {
             errors.add("annotation.className is required when annotation.enabled is true");
         }
-        
+
+        // Validate coverage thresholds are within 0-100 range
+        validateCoverageThreshold("coverageThreshold.minLineCoveragePercent", config.coverageThreshold.minLineCoveragePercent, errors);
+        validateCoverageThreshold("coverageThreshold.minBranchCoveragePercent", config.coverageThreshold.minBranchCoveragePercent, errors);
+        validateCoverageThreshold("coverageThreshold.minMethodCoveragePercent", config.coverageThreshold.minMethodCoveragePercent, errors);
+        validateCoverageThreshold("coverageThreshold.minClassCoveragePercent", config.coverageThreshold.minClassCoveragePercent, errors);
+
         if (!errors.isEmpty()) {
             StringBuilder sb = new StringBuilder("Config validation failed for ").append(configFile).append(":\n");
             for (String error : errors) {
@@ -58,13 +64,19 @@ public class ConfigLoader {
             }
             throw new IllegalArgumentException(sb.toString());
         }
-        
+
         // Normalize values only after validation passes
         config.severity.ENTITY_FIELD = config.severity.ENTITY_FIELD.toUpperCase();
         config.severity.ORPHANED_BINDING = config.severity.ORPHANED_BINDING.toUpperCase();
         config.severity.SERVICE_METHOD = config.severity.SERVICE_METHOD.toUpperCase();
         config.severity.CONTROLLER_ENDPOINT = config.severity.CONTROLLER_ENDPOINT.toUpperCase();
         config.output.format = config.output.format.toUpperCase();
+    }
+
+    private static void validateCoverageThreshold(String fieldName, double value, List<String> errors) {
+        if (value < 0.0 || value > 100.0) {
+            errors.add(fieldName + " must be between 0.0 and 100.0, got: " + value);
+        }
     }
     
     private static void validateSeverity(String value, String fieldName, List<String> errors) {

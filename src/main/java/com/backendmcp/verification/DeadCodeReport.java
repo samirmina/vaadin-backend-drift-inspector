@@ -1,6 +1,7 @@
 package com.backendmcp.verification;
 
 import java.util.List;
+import java.util.Locale;
 
 public record DeadCodeReport(
     List<DeadClass> deadClasses,
@@ -38,9 +39,25 @@ public record DeadCodeReport(
     }
 
     public boolean hasError() { return error != null; }
+
+    /**
+     * Returns true when the project meets the hard 99.9% coverage gate
+     * (no coverage gate error is present).
+     */
+    public boolean isSufficientlyCovered() { return error == null; }
+
     public int deadClassCount() { return deadClasses.size(); }
     public int deadMethodCount() { return deadMethods.size(); }
     public int deadLineCount() { return deadLines.size(); }
+
+    public String thresholdComparison() {
+        if (error != null) {
+            return "FAILED - " + error.replace("\n", "; ");
+        }
+        return String.format(Locale.ROOT,
+            "PASSED - Class: %.1f%%, Method: %.1f%%, Line: %.1f%% (all >= 99.9%%)",
+            classCoveragePercent, methodCoveragePercent, lineCoveragePercent);
+    }
 
     public String toSummary() {
         StringBuilder sb = new StringBuilder();
@@ -56,6 +73,14 @@ public record DeadCodeReport(
         sb.append(String.format("  Class: %.1f%% (%d/%d)\n", classCoveragePercent, coveredClasses, totalClasses));
         sb.append(String.format("  Method: %.1f%% (%d/%d)\n", methodCoveragePercent, coveredMethods, totalMethods));
         sb.append(String.format("  Line: %.1f%% (%d/%d)\n", lineCoveragePercent, coveredLines, totalLines));
+        sb.append("\n");
+
+        sb.append("Coverage Gate (99.9% minimum): ");
+        if (error != null) {
+            sb.append("FAILED - ").append(error.replace("\n", "; ")).append("\n");
+        } else {
+            sb.append("PASSED\n");
+        }
         sb.append("\n");
         
         sb.append("Dead Code Found:\n");

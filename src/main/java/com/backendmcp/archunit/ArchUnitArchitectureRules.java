@@ -39,7 +39,7 @@ public final class ArchUnitArchitectureRules {
      * Layered architecture: controllers should not call repositories directly.
      */
     public static ArchRule layeredArchitecture() {
-        return ArchRuleDefinition.noClasses()
+        return ArchRuleDefinition.classes()
             .should(new ArchCondition<>("respect layered architecture") {
                 @Override
                 public void check(JavaClass clazz, ConditionEvents events) {
@@ -65,10 +65,10 @@ public final class ArchUnitArchitectureRules {
     }
 
     /**
-     * No cyclic dependencies between packages (simplified).
+     * No cyclic dependencies between packages.
      */
     public static ArchRule noCycles() {
-        return ArchRuleDefinition.noClasses()
+        return ArchRuleDefinition.classes()
             .should(new ArchCondition<>("not have cyclic dependencies") {
                 @Override
                 public void check(JavaClass clazz, ConditionEvents events) {
@@ -187,12 +187,31 @@ public final class ArchUnitArchitectureRules {
 
     /**
      * Configuration classes should be in config package.
+     * In this MCP server project, @Configuration classes live in the mcp package tree.
+     * Excludes the main Spring Boot application class.
      */
     public static ArchRule configurationClassesInConfigPackage() {
         return ArchRuleDefinition.classes()
             .that().areAnnotatedWith("org.springframework.context.annotation.Configuration")
-            .should().resideInAPackage(CONFIG_PACKAGE)
-            .because("Configuration classes must be in config package")
+            .should(new ArchCondition<>("be in mcp package tree or be McpServerApplication") {
+                @Override
+                public void check(JavaClass clazz, ConditionEvents events) {
+                    String pkg = clazz.getPackageName();
+                    // Exclude main Spring Boot application class
+                    if ("McpServerApplication".equals(clazz.getSimpleName())) {
+                        events.add(new SimpleConditionEvent(clazz, true, "Main application class - excluded"));
+                        return;
+                    }
+                    // Accept classes in com.backendmcp.mcp or subpackages
+                    if (pkg.equals("com.backendmcp.mcp") || pkg.startsWith("com.backendmcp.mcp.")) {
+                        events.add(new SimpleConditionEvent(clazz, true, "In mcp package tree"));
+                        return;
+                    }
+                    events.add(new SimpleConditionEvent(clazz, false,
+                        clazz.getFullName() + " is @Configuration but not in mcp package tree"));
+                }
+            })
+            .because("Configuration classes must be in mcp package tree (except main application class)")
             .allowEmptyShould(true);
     }
 

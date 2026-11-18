@@ -30,6 +30,13 @@
 | **AST Analysis** | JavaParser AST traversal (classes, methods, fields) | 100% / 100% |
 | **ArchUnit** | Architecture governance rules | 100% / 100% |
 | **OpenAPI** | OpenAPI/Swagger spec analysis and drift | 100% / 100% |
+| **Pipeline Analysis** | JavaParser-based pipeline stage and dependency analysis | 100% / 100% |
+| **Performance Analysis** | N+1 query, sync-in-async, blocking-in-reactive detection | 100% / 100% |
+| **Security Deep Scan** | Hardcoded secrets, insecure random, path traversal, XXE, SSRF | 100% / 100% |
+| **Config Validation** | YAML/JSON config validation with severity gates | 100% / 100% |
+| **Cache Management** | Incremental cache stats and clear operations | 100% / 100% |
+| **Code Generation** | Controller, entity, OpenAPI generation | 100% / 100% |
+| **Benchmark** | Analyzer performance benchmarking | 100% / 100% |
 
 ## Quick Start
 
@@ -54,9 +61,19 @@ java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar --cli \
 | `--incremental` | Enable MapDB cache (SHA-256 + mtime) |
 | `--capability-map` | Generate C4 Mermaid diagram |
 | `--security-scan` | Run 8-category security analysis |
+| `--security-deep-scan` | Run deep security scan (secrets, XXE, SSRF, path traversal, insecure random) |
 | `--user-flow` | Generate navigation graph (Mermaid) |
 | `-o json|text|mermaid` | Output format |
 | `-c <config>` | Config file path (default: drift-inspector.yaml) |
+| `--validate-config` | Validate drift-inspector.yaml configuration |
+| `--cache-stats` | Show incremental cache statistics |
+| `--cache-clear` | Clear incremental cache |
+| `--benchmark` | Run analyzer performance benchmarking |
+| `--generate-controller` | Generate Spring MVC controller from Vaadin binder beans |
+| `--generate-entity` | Generate JPA entity and repository from Vaadin binder beans |
+| `--generate-openapi` | Generate OpenAPI 3.0 spec from Spring Boot controllers |
+| `--analyze-pipeline` | Run pipeline stage and dependency analysis |
+| `--analyze-performance` | Run performance issue detection |
 
 ## Configuration
 
@@ -150,14 +167,17 @@ is routed to stderr and the Spring Boot banner is disabled.
 </dependency>
 ```
 
-**26 tools are registered** (see `McpToolsConfig`): `analyze_drift`, `analyze_drift_incremental`,
-`generate_capability_map`, `security_scan`, `analyze_navigation`, `analyze_dataflow`,
-`analyze_openapi`, `analyze_openapi_drift`, `analyze_backend`, `analyze_vaadin_full`,
-`analyze_user_flow`, `generate_json_report`, `analyze_platform`, `build_project`,
-`test_project`, `collect_coverage`, `trace_runtime`, `trace_runtime_jar`, `test_vaadin_ui`,
-`verify_cross_tier`, `detect_dead_code`, `analyze_archunit` (and category variants:
+**42 tools are registered** (see `McpToolsConfig`): `analyze_drift`, `analyze_drift_incremental`,
+`generate_capability_map`, `security_scan`, `security_deep_scan`, `analyze_navigation`,
+`analyze_dataflow`, `analyze_openapi`, `analyze_openapi_drift`, `analyze_backend`,
+`analyze_vaadin_full`, `analyze_user_flow`, `generate_json_report`, `analyze_platform`,
+`build_project`, `test_project`, `collect_coverage`, `trace_runtime`, `trace_runtime_jar`,
+`test_vaadin_ui`, `verify_cross_tier`, `detect_dead_code`, `analyze_archunit` (and category variants:
 `analyze_archunit_transaction`, `analyze_archunit_security`, `analyze_archunit_repository`,
-`analyze_archunit_architecture`).
+`analyze_archunit_architecture`), `analyze_pipeline`, `analyze_performance`, `benchmark_analysis`,
+`validate_config`, `cache_stats`, `cache_clear`, `generate_controller`, `generate_entity`,
+`generate_openapi`, `analyze_dependencies`, `analyze_vaadin_layout`, `generate_vaadin_layout_fix`,
+`verify_vaadin_accessibility`, `verify_vaadin_styling`.
 
 Configure Claude Desktop (`claude_desktop_config.json`):
 ```json
@@ -179,7 +199,141 @@ java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar --cli \
   /path/to/backend /path/to/vaadin
 ```
 
-## Architecture
+## Multi-Module Project Support
+
+All MCP tools that analyze Spring Boot backends or Vaadin frontends now support **multi-module Maven/Gradle projects** via the `multi_module` parameter (default: `true`).
+
+When `multi_module: true` (default):
+- The tool discovers the parent project and all submodules recursively
+- Analysis runs on each module independently
+- Results are returned as a `modules` array with per-module details
+
+When `multi_module: false`:
+- Only the specified project root is analyzed
+- Submodules are ignored
+
+### Tools with Multi-Module Support
+
+| Tool | Description |
+|------|-------------|
+| `spring_find_beans` | Find Spring beans across all modules |
+| `spring_find_endpoints` | Find REST endpoints across all modules |
+| `spring_validate_config` | Validate Spring config across all modules |
+| `spring_analyze_vaadin_routes` | Cross-tier verification across all modules |
+| `analyze_vaadin` | Vaadin analysis (full, user_flow, navigation, layout, styling, accessibility) |
+| `verify_vaadin` | Vaadin verification (styling, accessibility, layout_fix) |
+| `generate_vaadin` | Vaadin code generation (theme, layout_system, navigation, components, accessibility_fixes, responsive_system) |
+| `analyze_quality` | Quality analysis (27 checks: config_properties, i18n, rate_limiting, logging, health, etc.) |
+| `analyze_security` | Security analysis (intent, deep, both) |
+| `analyze_architecture` | ArchUnit architecture governance |
+| `analyze_dataflow` | Data flow analysis (N+1, @Transactional, taint tracking) |
+| `analyze_pipeline` | Pipeline stage and dependency analysis |
+| `analyze_dependencies` | Dependency graph analysis |
+| `generate_artifact` | Code generation (controller, entity, openapi) |
+| `config` | Config validation and viewing |
+| `platform` | Full platform analysis |
+| `build_and_test` | Build and test phases |
+
+### Example: Multi-Module Spring Bean Analysis
+
+```json
+{
+  "project_path": "/path/to/parent-pom",
+  "include_dependencies": true,
+  "include_cycles": false,
+  "multi_module": true
+}
+```
+
+Response format:
+```json
+{
+  "modules": [
+    {
+      "module": "parent",
+      "modulePath": "/path/to/parent",
+      "beans": [...],
+      "endpoints": [...],
+      "cycles": []
+    },
+    {
+      "module": "module-a",
+      "modulePath": "/path/to/parent/module-a",
+      "beans": [...],
+      "endpoints": [...],
+      "cycles": []
+    },
+    {
+      "module": "module-b",
+      "modulePath": "/path/to/parent/module-b",
+      "beans": [...],
+      "endpoints": [...],
+      "cycles": []
+    }
+  ]
+}
+```
+
+### Example: Multi-Module Quality Analysis
+
+```json
+{
+  "backendRoot": "/path/to/parent-pom",
+  "checks": ["all"],
+  "outputFormat": "json",
+  "parallel": true,
+  "multi_module": true
+}
+```
+
+Response format:
+```json
+{
+  "modules": {
+    "parent": [
+      {"check": "config_properties", "result": "..."},
+      {"check": "i18n", "result": "..."}
+    ],
+    "module-a": [
+      {"check": "config_properties", "result": "..."},
+      {"check": "db_pool", "result": "..."}
+    ],
+    "module-b": [
+      {"check": "config_properties", "result": "..."},
+      {"check": "rate_limiting", "result": "..."}
+    ]
+  }
+}
+```
+
+### Multi-Module Project Structure
+
+Supported Maven structure:
+```
+parent/
+├── pom.xml          # packaging=pom, <modules>module-a</modules>
+├── module-a/
+│   ├── pom.xml
+│   └── src/
+└── module-b/
+    ├── pom.xml
+    └── src/
+```
+
+Supported Gradle structure:
+```
+parent/
+├── settings.gradle.kts  # include("module-a", "module-b")
+├── build.gradle.kts
+├── module-a/
+│   ├── build.gradle.kts
+│   └── src/
+└── module-b/
+    ├── build.gradle.kts
+    └── src/
+```
+
+The tool automatically detects Maven (pom.xml) or Gradle (settings.gradle.kts / build.gradle) and discovers submodules accordingly.
 
 ```
 Backend (Spring)          Vaadin (Frontend)
@@ -225,7 +379,7 @@ MCP Client      MCP Client      MCP Client
 ## Testing
 
 ```bash
-# All tests (1548+ tests passing)
+# All tests (1668 tests passing)
 ./mvnw test
 
 # Specific modules
@@ -234,6 +388,8 @@ MCP Client      MCP Client      MCP Client
 ./mvnw test -Dtest=DataFlowSmokeTest
 ./mvnw test -Dtest=CapabilityMapSmokeTest
 ./mvnw test -Dtest=UserFlowSmokeTest,VaadinComponentSmokeTest
+./mvnw test -Dtest=SecurityDeepScanAnalyzerTest,SecretsScannerTest
+./mvnw test -Dtest=PipelineAnalyzerTest,PerformanceAnalyzerTest
 ```
 
 ## Coverage Status (JaCoCo)
@@ -246,6 +402,8 @@ MCP Client      MCP Client      MCP Client
 | `com.backendmcp.config` | 100% | 100% | ✅ |
 | `com.backendmcp.report` | 100% | 100% | ✅ |
 | `com.backendmcp.vaadin` | 95% | 82% | 🔧 In progress |
+| `com.backendmcp.performance` | 100% | 100% | ✅ |
+| `com.backendmcp.pipeline` | 100% | 100% | ✅ |
 | `com.backendmcp.security` | 98% | 89% | 🔧 In progress |
 | `com.backendmcp.dataflow` | 98% | 84% | 🔧 In progress |
 | `com.backendmcp.backend` | 84% | 68% | ⚠️ Structural gaps |

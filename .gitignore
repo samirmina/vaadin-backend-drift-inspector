@@ -34,6 +34,10 @@ annotation-test.json
 # Reports directory
 reports/
 
+# Disabled / backup source files
+*.disabled
+*.backup
+
 # Temporary files
 *.tmp
 *.temp

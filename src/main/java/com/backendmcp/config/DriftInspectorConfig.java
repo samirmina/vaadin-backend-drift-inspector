@@ -38,10 +38,19 @@ public class DriftInspectorConfig {
         public String className = "com.backendmcp.annotation.NeedsVaadinView";
     }
 
+    public static class CoverageThresholdConfig {
+        public double minLineCoveragePercent = 99.9;
+        public double minBranchCoveragePercent = 99.9;
+        public double minMethodCoveragePercent = 99.9;
+        public double minClassCoveragePercent = 99.9;
+        public boolean enforceCoverageGate = false;
+    }
+
     public ExcludeConfig exclude = new ExcludeConfig();
     public SeverityConfig severity = new SeverityConfig();
     public OutputConfig output = new OutputConfig();
     public AnnotationConfig annotation = new AnnotationConfig();
+    public CoverageThresholdConfig coverageThreshold = new CoverageThresholdConfig();
 
     public static DriftInspectorConfig defaults() {
         return new DriftInspectorConfig();

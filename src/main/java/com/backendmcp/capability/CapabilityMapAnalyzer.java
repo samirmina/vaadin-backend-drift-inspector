@@ -5,6 +5,8 @@ import com.backendmcp.backend.BackendModel;
 import com.backendmcp.backend.ControllerEndpoint;
 import com.backendmcp.backend.ServiceMethod;
 import com.backendmcp.backend.EntityField;
+import com.backendmcp.crossmodule.CrossModuleDependencyAnalyzer;
+import com.backendmcp.platform.TargetProject;
 import com.backendmcp.vaadin.VaadinAnalyzer;
 import com.backendmcp.vaadin.VaadinModel;
 import com.backendmcp.vaadin.VaadinView;
@@ -246,4 +248,147 @@ public class CapabilityMapAnalyzer {
         System.out.println("=== C4 Mermaid for drawio_mcp ===");
         System.out.println(toC4Mermaid(report));
     }
+
+    /**
+     * Analyze a multi-module project and produce per-module capability maps plus an aggregated view.
+     */
+    public ModuleCapabilityMapReport analyzeMultiModule(TargetProject project) {
+        List<TargetProject> allProjects = project.allProjects();
+        
+        Map<String, CapabilityMapReport> moduleReports = new LinkedHashMap<>();
+        List<TargetProject> vaadinProjects = new ArrayList<>();
+        List<TargetProject> backendProjects = new ArrayList<>();
+        
+        // Separate backend and vaadin modules
+        for (TargetProject module : allProjects) {
+            // Simple heuristic: if it has a vaadin view, it's a vaadin module
+            // For now, analyze each module as both backend and vaadin
+            // The analyze method will find what's there
+            backendProjects.add(module);
+            vaadinProjects.add(module);
+        }
+        
+        // Analyze each module independently
+        for (TargetProject module : allProjects) {
+            CapabilityMapReport report = analyze(module.root(), module.root());
+            moduleReports.put(module.name(), report);
+        }
+        
+        // Build aggregated report
+        CapabilityMapReport aggregatedReport = buildAggregatedReport(moduleReports, allProjects);
+        
+        // Build cross-module relationships
+        CrossModuleDependencyAnalyzer crossModuleAnalyzer = new CrossModuleDependencyAnalyzer(project.root());
+        CrossModuleDependencyAnalyzer.CrossModuleDependencyReport crossModuleReport = crossModuleAnalyzer.analyze(project);
+        
+        return new ModuleCapabilityMapReport(moduleReports, aggregatedReport, crossModuleReport);
+    }
+    
+    private CapabilityMapReport buildAggregatedReport(Map<String, CapabilityMapReport> moduleReports, List<TargetProject> allProjects) {
+        List<C4Container> containers = new ArrayList<>();
+        List<C4Component> components = new ArrayList<>();
+        List<C4Relationship> relationships = new ArrayList<>();
+        
+        // Standard containers
+        containers.add(new C4Container("web", "Web Application", "Vaadin Frontend", "User-facing web UI"));
+        containers.add(new C4Container("api", "REST API", "Spring Boot", "Backend REST endpoints"));
+        containers.add(new C4Container("service", "Service Layer", "Spring Services", "Business logic"));
+        containers.add(new C4Container("db", "Database", "PostgreSQL", "Persistent storage"));
+        
+        // Merge all components with module prefix
+        Map<String, C4Component> allViewComponents = new HashMap<>();
+        Map<String, C4Component> allControllerComponents = new HashMap<>();
+        Map<String, C4Component> allServiceComponents = new HashMap<>();
+        Map<String, C4Component> allEntityComponents = new HashMap<>();
+        
+        for (Map.Entry<String, CapabilityMapReport> entry : moduleReports.entrySet()) {
+            String moduleName = entry.getKey();
+            CapabilityMapReport report = entry.getValue();
+            
+            for (C4Component comp : report.components()) {
+                String prefixedId = moduleName + "_" + comp.id();
+                C4Component prefixedComp = new C4Component(
+                    prefixedId,
+                    comp.name(),
+                    comp.type(),
+                    comp.description(),
+                    comp.containerId()
+                );
+                components.add(prefixedComp);
+                
+                // Categorize by type for relationship building
+                if (comp.type().equals("Vaadin View")) {
+                    allViewComponents.put(moduleName + "." + comp.name(), prefixedComp);
+                } else if (comp.type().equals("REST Controller")) {
+                    allControllerComponents.put(moduleName + "." + comp.name(), prefixedComp);
+                } else if (comp.type().equals("Service")) {
+                    allServiceComponents.put(moduleName + "." + comp.name(), prefixedComp);
+                } else if (comp.type().equals("Entity")) {
+                    allEntityComponents.put(moduleName + "." + comp.name(), prefixedComp);
+                }
+            }
+            
+            // Add intra-module relationships with prefixed IDs
+            for (C4Relationship rel : report.relationships()) {
+                relationships.add(new C4Relationship(
+                    moduleName + "_" + rel.from(),
+                    moduleName + "_" + rel.to(),
+                    rel.label(),
+                    rel.technology()
+                ));
+            }
+        }
+        
+        // Build cross-module relationships
+        // For now, we'll add a "uses" relationship between modules that share views/controllers
+        buildCrossModuleRelationships(moduleReports, allViewComponents, allControllerComponents, allServiceComponents, allEntityComponents, relationships);
+        
+        return deduplicateAndReport(containers, components, relationships);
+    }
+    
+    private void buildCrossModuleRelationships(
+            Map<String, CapabilityMapReport> moduleReports,
+            Map<String, C4Component> allViewComponents,
+            Map<String, C4Component> allControllerComponents,
+            Map<String, C4Component> allServiceComponents,
+            Map<String, C4Component> allEntityComponents,
+            List<C4Relationship> relationships) {
+        
+        // Find shared entity names across modules (potential cross-module dependencies)
+        Map<String, Set<String>> entityToModules = new HashMap<>();
+        for (Map.Entry<String, CapabilityMapReport> entry : moduleReports.entrySet()) {
+            String moduleName = entry.getKey();
+            for (C4Component comp : entry.getValue().components()) {
+                if (comp.type().equals("Entity")) {
+                    entityToModules.computeIfAbsent(comp.name(), k -> new HashSet<>()).add(moduleName);
+                }
+            }
+        }
+        
+        // Add "shares entity with" relationships for entities used by multiple modules
+        for (Map.Entry<String, Set<String>> entry : entityToModules.entrySet()) {
+            String entityName = entry.getKey();
+            Set<String> modules = entry.getValue();
+            if (modules.size() > 1) {
+                List<String> moduleList = new ArrayList<>(modules);
+                for (int i = 0; i < moduleList.size(); i++) {
+                    for (int j = i + 1; j < moduleList.size(); j++) {
+                        relationships.add(new C4Relationship(
+                            moduleList.get(i) + "_ent_" + sanitizeId(entityName),
+                            moduleList.get(j) + "_ent_" + sanitizeId(entityName),
+                            "Shares entity: " + entityName,
+                            "JPA"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    // Records for module-aware capability maps
+    public record ModuleCapabilityMapReport(
+        Map<String, CapabilityMapReport> moduleReports,
+        CapabilityMapReport aggregatedReport,
+        CrossModuleDependencyAnalyzer.CrossModuleDependencyReport crossModuleReport
+    ) {}
 }

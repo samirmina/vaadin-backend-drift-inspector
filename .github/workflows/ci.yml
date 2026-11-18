@@ -166,10 +166,9 @@ jobs:
       - name: Run OpenAPI Validation
         if: steps.openapi.outputs.spec_found == 'true'
         run: |
-          # Run the OpenAPI validator against the contract spec
-          # This would compare a generated spec against a committed contract
-          java -cp target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar \
-            com.backendmcp.analysis.OpenApiValidator \
+          # Run the OpenAPI validator against the contract spec using CLI mode
+          java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar --cli \
+            --openapi-validate \
             --contract contracts/openapi-contract.yaml \
             --generated ${{ steps.openapi.outputs.spec_file }} \
             --output json > openapi-validation-report.json || true

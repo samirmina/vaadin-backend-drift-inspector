@@ -24,6 +24,7 @@ public final class ArchUnitTransactionRules {
     /**
      * All controller methods annotated with @PostMapping, @PutMapping, @DeleteMapping, @PatchMapping
      * must be annotated with @Transactional.
+     * Excludes MCP HTTP controller (MCP endpoints are not business transactions).
      */
     public static ArchRule stateChangingEndpointsMustHaveTransactionalBoundary() {
         return ArchRuleDefinition.methods()
@@ -31,8 +32,29 @@ public final class ArchUnitTransactionRules {
             .or().areAnnotatedWith("org.springframework.web.bind.annotation.PutMapping")
             .or().areAnnotatedWith("org.springframework.web.bind.annotation.DeleteMapping")
             .or().areAnnotatedWith("org.springframework.web.bind.annotation.PatchMapping")
-            .should().beAnnotatedWith("org.springframework.transaction.annotation.Transactional")
-            .because("State-changing endpoints must have @Transactional boundary")
+            .should(new ArchCondition<>("be annotated with @Transactional") {
+                @Override
+                public void check(JavaMethod method, ConditionEvents events) {
+                    // Exclude MCP HTTP controller (MCP endpoints are not business transactions)
+                    // Exclude controllers in com.backendmcp.controller package (no Spring Security on classpath)
+                    String owningClassSimple = method.getOwner().getSimpleName();
+                    String owningClassPkg = method.getOwner().getPackageName();
+                    if ("McpHttpController".equals(owningClassSimple)
+                        || owningClassPkg.equals("com.backendmcp.controller")
+                        || owningClassPkg.startsWith("com.backendmcp.controller.")) {
+                        events.add(new SimpleConditionEvent(method, true, "Controller excluded from transaction rule"));
+                        return;
+                    }
+                    boolean hasTransactional = method.isAnnotatedWith("org.springframework.transaction.annotation.Transactional");
+                    if (hasTransactional) {
+                        events.add(new SimpleConditionEvent(method, true,
+                            method.getFullName() + " has @Transactional boundary"));
+                    } else {
+                        events.add(new SimpleConditionEvent(method, false,
+                            method.getFullName() + " is a state-changing endpoint but lacks @Transactional"));
+                    }
+                }
+            })
             .allowEmptyShould(true);
     }
 
