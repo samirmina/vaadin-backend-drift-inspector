@@ -7,6 +7,8 @@ import com.github.javaparser.ast.body.ConstructorDeclaration;
 import com.github.javaparser.ast.body.EnumDeclaration;
 import com.github.javaparser.ast.body.FieldDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
+import com.github.javaparser.ast.body.VariableDeclarator;
+import com.github.javaparser.ast.expr.VariableDeclarationExpr;
 import com.github.javaparser.ast.expr.AnnotationExpr;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.FieldAccessExpr;
@@ -120,11 +122,17 @@ public class DependencyAnalyzer {
         List<Path> roots = (backendRoots == null || backendRoots.isEmpty()) ? new ArrayList<>(moduleRoots) : backendRoots;
         Map<String, DependencyNode> nodes = new HashMap<>();
         Map<String, String> classToPackage = new HashMap<>();
+        Map<String, List<String>> classToMethods = new HashMap<>();
+        Map<String, List<String>> classToFields = new HashMap<>();
+        Map<String, List<String>> classToAnnotations = new HashMap<>();
+        Map<String, List<String>> classToExtendedTypes = new HashMap<>();
+        Map<String, List<String>> classToImplementedInterfaces = new HashMap<>();
         Map<String, CompilationUnit> classToCompilationUnit = new HashMap<>();
 
         for (Path root : roots) {
             if (root == null) continue;
-            walkAndAnalyze(root, nodes, classToPackage, classToCompilationUnit);
+            walkAndAnalyze(root, nodes, classToPackage, classToMethods, classToFields,
+                    classToAnnotations, classToExtendedTypes, classToImplementedInterfaces, classToCompilationUnit);
         }
 
         List<DependencyEdge> edges = buildAllEdges(classToCompilationUnit, nodes.keySet());
@@ -155,6 +163,11 @@ public class DependencyAnalyzer {
     private void walkAndAnalyze(Path root,
                                 Map<String, DependencyNode> nodes,
                                 Map<String, String> classToPackage,
+                                Map<String, List<String>> classToMethods,
+                                Map<String, List<String>> classToFields,
+                                Map<String, List<String>> classToAnnotations,
+                                Map<String, List<String>> classToExtendedTypes,
+                                Map<String, List<String>> classToImplementedInterfaces,
                                 Map<String, CompilationUnit> classToCompilationUnit) {
         try {
             if (!Files.exists(root)) return;
@@ -163,7 +176,8 @@ public class DependencyAnalyzer {
                     .filter(p -> p.toString().endsWith(".java"))
                     .forEach(file -> {
                         try {
-                            analyzeFile(file, nodes, classToPackage, classToCompilationUnit);
+                            analyzeFile(file, nodes, classToPackage, classToMethods, classToFields,
+                                    classToAnnotations, classToExtendedTypes, classToImplementedInterfaces, classToCompilationUnit);
                         } catch (Exception ignored) {
                         }
                     });
@@ -174,6 +188,11 @@ public class DependencyAnalyzer {
     private void analyzeFile(Path file,
                              Map<String, DependencyNode> nodes,
                              Map<String, String> classToPackage,
+                             Map<String, List<String>> classToMethods,
+                             Map<String, List<String>> classToFields,
+                             Map<String, List<String>> classToAnnotations,
+                             Map<String, List<String>> classToExtendedTypes,
+                             Map<String, List<String>> classToImplementedInterfaces,
                              Map<String, CompilationUnit> classToCompilationUnit) {
         try {
             Optional<CompilationUnit> opt = parser.parse(file).getResult();
@@ -204,6 +223,18 @@ public class DependencyAnalyzer {
                         implementedInterfaces, methodCount, fieldCount
                 ));
                 classToPackage.put(className, packageName);
+                classToAnnotations.put(className, annotations);
+                classToExtendedTypes.put(className, extendedTypes);
+                classToImplementedInterfaces.put(className, implementedInterfaces);
+                List<String> methods = clazz.getMethods().stream()
+                        .map(m -> m.getNameAsString())
+                        .collect(Collectors.toList());
+                classToMethods.put(className, methods);
+                List<String> fields = clazz.getFields().stream()
+                        .flatMap(f -> f.getVariables().stream())
+                        .map(v -> v.getNameAsString())
+                        .collect(Collectors.toList());
+                classToFields.put(className, fields);
                 classToCompilationUnit.put(className, cu);
             });
 
@@ -215,6 +246,11 @@ public class DependencyAnalyzer {
                         enumDecl.getEntries().size(), 0
                 ));
                 classToPackage.put(className, packageName);
+                classToAnnotations.put(className, List.of());
+                classToExtendedTypes.put(className, List.of());
+                classToImplementedInterfaces.put(className, List.of());
+                classToMethods.put(className, List.of());
+                classToFields.put(className, List.of());
                 classToCompilationUnit.put(className, cu);
             });
         } catch (Exception ignored) {
@@ -385,23 +421,52 @@ public class DependencyAnalyzer {
                 }
             });
 
+            // B3 extra: X.class
+            cu.findAll(com.github.javaparser.ast.expr.ClassExpr.class).forEach(ce -> {
+                try {
+                    String tname = ce.getType().asString();
+                    String target = resolveTypeNameToClass(tname, classNames);
+                    if (target != null && !target.equals(sourceClass)) {
+                        edges.add(new DependencyEdge(sourceClass, target, "class-literal", tname, "type_reference", 1));
+                    } else {
+                        try {
+                            ResolvedType resolved = ce.getType().resolve();
+                            if (resolved != null && resolved.isReferenceType()) {
+                                String qn = resolved.asReferenceType().getQualifiedName();
+                                if (qn != null && classNames.contains(qn) && !qn.equals(sourceClass)) {
+                                    edges.add(new DependencyEdge(sourceClass, qn, "class-literal", tname, "type_reference", 1));
+                                }
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            });
+
             cu.findAll(ClassOrInterfaceType.class).forEach(classType -> {
                 try {
                     if (classType.getTypeArguments().isPresent()) {
                         classType.getTypeArguments().get().forEach(arg -> {
                             try {
-                                ResolvedType resolved = arg.resolve();
-                                if (resolved != null && resolved.isReferenceType()) {
-                                    try {
-                                        String targetClass = resolved.asReferenceType().getQualifiedName();
-                                        if (targetClass != null && classNames.contains(targetClass) && !sourceClass.equals(targetClass)) {
-                                            edges.add(new DependencyEdge(
-                                                    sourceClass, targetClass, "generic",
-                                                    "generic", "type_reference", 1
-                                            ));
+                                String argStr = arg.asString();
+                                // heuristic fallback first (helps when solver fails)
+                                String hTarget = resolveTypeNameToClass(argStr, classNames);
+                                if (hTarget != null && !hTarget.equals(sourceClass)) {
+                                    edges.add(new DependencyEdge(sourceClass, hTarget, "generic-arg", "generic:" + argStr, "type_reference", 1));
+                                }
+                                try {
+                                    ResolvedType resolved = arg.resolve();
+                                    if (resolved != null && resolved.isReferenceType()) {
+                                        try {
+                                            String targetClass = resolved.asReferenceType().getQualifiedName();
+                                            if (targetClass != null && classNames.contains(targetClass) && !sourceClass.equals(targetClass)) {
+                                                edges.add(new DependencyEdge(sourceClass, targetClass, "generic", "generic", "type_reference", 1));
+                                            }
+                                        } catch (Exception ignored) {
                                         }
-                                    } catch (Exception ignored) {
                                     }
+                                } catch (Exception ignored) {
                                 }
                             } catch (Exception ignored) {
                             }
@@ -409,14 +474,19 @@ public class DependencyAnalyzer {
                     }
                     // Also try to resolve the raw type itself (bounded)
                     try {
+                        String rawStr = classType.asString();
+                        String hTarget = resolveTypeNameToClass(rawStr, classNames);
+                        if (hTarget != null && !hTarget.equals(sourceClass)) {
+                            edges.add(new DependencyEdge(sourceClass, hTarget, "type-ref", classType.getNameAsString(), "type_reference", 1));
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    try {
                         ResolvedType resolved = classType.resolve();
                         if (resolved != null && resolved.isReferenceType()) {
                             String targetClass = resolved.asReferenceType().getQualifiedName();
                             if (targetClass != null && classNames.contains(targetClass) && !sourceClass.equals(targetClass)) {
-                                edges.add(new DependencyEdge(
-                                        sourceClass, targetClass, "type-ref",
-                                        classType.getNameAsString(), "type_reference", 1
-                                ));
+                                edges.add(new DependencyEdge(sourceClass, targetClass, "type-ref", classType.getNameAsString(), "type_reference", 1));
                             }
                         }
                     } catch (Exception ignored) {
@@ -584,6 +654,59 @@ public class DependencyAnalyzer {
         for (Map.Entry<String, CompilationUnit> entry : classToCompilationUnit.entrySet()) {
             String sourceClass = entry.getKey();
             CompilationUnit cu = entry.getValue();
+            // B2: annotation type references (project classes) + annotation value type refs
+            cu.findAll(com.github.javaparser.ast.expr.AnnotationExpr.class).forEach(ann -> {
+                try {
+                    String annName = ann.getNameAsString();
+                    String target = resolveTypeNameToClass(annName, classNames);
+                    if (target != null && !target.equals(sourceClass)) {
+                        String ctx = "annotation";
+                        var parent = ann.getParentNode().orElse(null);
+                        if (parent instanceof com.github.javaparser.ast.body.MethodDeclaration) ctx = "annotation-method";
+                        else if (parent instanceof com.github.javaparser.ast.body.FieldDeclaration) ctx = "annotation-field";
+                        else if (parent instanceof com.github.javaparser.ast.body.ConstructorDeclaration) ctx = "annotation-constructor";
+                        else if (parent instanceof com.github.javaparser.ast.body.Parameter) ctx = "annotation-param";
+                        else if (parent instanceof com.github.javaparser.ast.body.ClassOrInterfaceDeclaration) ctx = "annotation-type";
+                        else if (parent instanceof com.github.javaparser.ast.body.EnumDeclaration) ctx = "annotation-type";
+                        edges.add(new DependencyEdge(sourceClass, target, ctx, annName, "annotation", 1));
+                    }
+                    // values like @Foo(Bar.class)
+                    ann.findAll(com.github.javaparser.ast.expr.ClassExpr.class).forEach(ce -> {
+                        try {
+                            String tname = ce.getType().asString();
+                            String t = resolveTypeNameToClass(tname, classNames);
+                            if (t != null && !t.equals(sourceClass)) {
+                                edges.add(new DependencyEdge(sourceClass, t, "annotation-value-class", annName, "annotation", 1));
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    });
+                    // B2 extra: other ClassOrInterfaceType nodes in annotation values (conservative), skip ClassExpr types
+                    ann.findAll(ClassOrInterfaceType.class).forEach(ct -> {
+                        try {
+                            var pnode = ct.getParentNode().orElse(null);
+                            if (pnode instanceof com.github.javaparser.ast.expr.ClassExpr) return;
+                            String ht = resolveTypeNameToClass(ct.asString(), classNames);
+                            if (ht != null && !ht.equals(sourceClass)) {
+                                edges.add(new DependencyEdge(sourceClass, ht, "annotation-value-type", annName, "annotation", 1));
+                            }
+                            ct.getTypeArguments().ifPresent(args -> {
+                                for (com.github.javaparser.ast.type.Type arg : args) {
+                                    try {
+                                        String at = resolveTypeNameToClass(arg.asString(), classNames);
+                                        if (at != null && !at.equals(sourceClass)) {
+                                            edges.add(new DependencyEdge(sourceClass, at, "annotation-value-type-generic-arg", annName, "annotation", 1));
+                                        }
+                                    } catch (Exception ignored) {
+                                    }
+                                }
+                            });
+                        } catch (Exception ignored) {
+                        }
+                    });
+                } catch (Exception ignored) {
+                }
+            });
             cu.findAll(FieldDeclaration.class).forEach(fd -> {
                 try {
                     String typeName = fd.getElementType().asString();
@@ -592,6 +715,27 @@ public class DependencyAnalyzer {
                         String fieldName = fd.getVariables().isEmpty() ? "" : fd.getVariables().get(0).getNameAsString();
                         edges.add(new DependencyEdge(sourceClass, target, "field-type", fieldName, "type_reference", 1));
                     }
+                    String fname = fd.getVariables().isEmpty() ? "" : fd.getVariables().get(0).getNameAsString();
+                    fd.getElementType().findAll(ClassOrInterfaceType.class).forEach(ct -> {
+                        try {
+                            String ht = resolveTypeNameToClass(ct.asString(), classNames);
+                            if (ht != null && !ht.equals(sourceClass)) {
+                                edges.add(new DependencyEdge(sourceClass, ht, "field-type-generic", fname, "type_reference", 1));
+                            }
+                            ct.getTypeArguments().ifPresent(args -> {
+                                for (com.github.javaparser.ast.type.Type arg : args) {
+                                    try {
+                                        String at = resolveTypeNameToClass(arg.asString(), classNames);
+                                        if (at != null && !at.equals(sourceClass)) {
+                                            edges.add(new DependencyEdge(sourceClass, at, "field-type-generic-arg", fname, "type_reference", 1));
+                                        }
+                                    } catch (Exception ignored) {
+                                    }
+                                }
+                            });
+                        } catch (Exception ignored) {
+                        }
+                    });
                 } catch (Exception ignored) {
                 }
             });
@@ -604,6 +748,26 @@ public class DependencyAnalyzer {
                             if (target != null && !sourceClass.equals(target)) {
                                 edges.add(new DependencyEdge(sourceClass, target, "param-type", param.getNameAsString(), "type_reference", 1));
                             }
+                            param.getType().findAll(ClassOrInterfaceType.class).forEach(ct -> {
+                                try {
+                                    String ht = resolveTypeNameToClass(ct.asString(), classNames);
+                                    if (ht != null && !ht.equals(sourceClass)) {
+                                        edges.add(new DependencyEdge(sourceClass, ht, "param-type-generic", param.getNameAsString(), "type_reference", 1));
+                                    }
+                                    ct.getTypeArguments().ifPresent(args -> {
+                                        for (com.github.javaparser.ast.type.Type arg : args) {
+                                            try {
+                                                String at = resolveTypeNameToClass(arg.asString(), classNames);
+                                                if (at != null && !at.equals(sourceClass)) {
+                                                    edges.add(new DependencyEdge(sourceClass, at, "param-type-generic-arg", param.getNameAsString(), "type_reference", 1));
+                                                }
+                                            } catch (Exception ignored) {
+                                            }
+                                        }
+                                    });
+                                } catch (Exception ignored) {
+                                }
+                            });
                         } catch (Exception ignored) {
                         }
                     });
@@ -613,6 +777,26 @@ public class DependencyAnalyzer {
                             if (target != null && !sourceClass.equals(target)) {
                                 edges.add(new DependencyEdge(sourceClass, target, "throws", cd.getNameAsString(), "type_reference", 1));
                             }
+                            t.findAll(ClassOrInterfaceType.class).forEach(ct -> {
+                                try {
+                                    String ht = resolveTypeNameToClass(ct.asString(), classNames);
+                                    if (ht != null && !ht.equals(sourceClass)) {
+                                        edges.add(new DependencyEdge(sourceClass, ht, "throws-generic", cd.getNameAsString(), "type_reference", 1));
+                                    }
+                                    ct.getTypeArguments().ifPresent(args -> {
+                                        for (com.github.javaparser.ast.type.Type arg : args) {
+                                            try {
+                                                String at = resolveTypeNameToClass(arg.asString(), classNames);
+                                                if (at != null && !at.equals(sourceClass)) {
+                                                    edges.add(new DependencyEdge(sourceClass, at, "throws-generic-arg", cd.getNameAsString(), "type_reference", 1));
+                                                }
+                                            } catch (Exception ignored) {
+                                            }
+                                        }
+                                    });
+                                } catch (Exception ignored) {
+                                }
+                            });
                         } catch (Exception ignored) {
                         }
                     });
@@ -627,12 +811,211 @@ public class DependencyAnalyzer {
                         if (target != null && !target.equals(sourceClass)) {
                             edges.add(new DependencyEdge(sourceClass, target, "return-type", md.getNameAsString(), "type_reference", 1));
                         }
+                        md.getType().findAll(ClassOrInterfaceType.class).forEach(ct -> {
+                            try {
+                                String ht = resolveTypeNameToClass(ct.asString(), classNames);
+                                if (ht != null && !ht.equals(sourceClass)) {
+                                    edges.add(new DependencyEdge(sourceClass, ht, "return-type-generic", md.getNameAsString(), "type_reference", 1));
+                                }
+                                ct.getTypeArguments().ifPresent(args -> {
+                                    for (com.github.javaparser.ast.type.Type arg : args) {
+                                        try {
+                                            String at = resolveTypeNameToClass(arg.asString(), classNames);
+                                            if (at != null && !at.equals(sourceClass)) {
+                                                edges.add(new DependencyEdge(sourceClass, at, "return-type-generic-arg", md.getNameAsString(), "type_reference", 1));
+                                            }
+                                        } catch (Exception ignored) {
+                                        }
+                                    }
+                                });
+                            } catch (Exception ignored) {
+                            }
+                        });
                     }
+                    md.getParameters().forEach(param -> {
+                        try {
+                            param.getType().findAll(ClassOrInterfaceType.class).forEach(ct -> {
+                                try {
+                                    String ht = resolveTypeNameToClass(ct.asString(), classNames);
+                                    if (ht != null && !ht.equals(sourceClass)) {
+                                        edges.add(new DependencyEdge(sourceClass, ht, "param-type-generic", md.getNameAsString() + ":" + param.getNameAsString(), "type_reference", 1));
+                                    }
+                                    ct.getTypeArguments().ifPresent(args -> {
+                                        for (com.github.javaparser.ast.type.Type arg : args) {
+                                            try {
+                                                String at = resolveTypeNameToClass(arg.asString(), classNames);
+                                                if (at != null && !at.equals(sourceClass)) {
+                                                    edges.add(new DependencyEdge(sourceClass, at, "param-type-generic-arg", md.getNameAsString() + ":" + param.getNameAsString(), "type_reference", 1));
+                                                }
+                                            } catch (Exception ignored) {
+                                            }
+                                        }
+                                    });
+                                } catch (Exception ignored) {
+                                }
+                            });
+                        } catch (Exception ignored) {
+                        }
+                    });
                     md.getThrownExceptions().forEach(t -> {
                         try {
                             String target = resolveTypeNameToClass(t.asString(), classNames);
                             if (target != null && !sourceClass.equals(target)) {
                                 edges.add(new DependencyEdge(sourceClass, target, "throws", md.getNameAsString(), "type_reference", 1));
+                            }
+                            t.findAll(ClassOrInterfaceType.class).forEach(ct -> {
+                                try {
+                                    String ht = resolveTypeNameToClass(ct.asString(), classNames);
+                                    if (ht != null && !ht.equals(sourceClass)) {
+                                        edges.add(new DependencyEdge(sourceClass, ht, "throws-generic", md.getNameAsString(), "type_reference", 1));
+                                    }
+                                    ct.getTypeArguments().ifPresent(args -> {
+                                        for (com.github.javaparser.ast.type.Type arg : args) {
+                                            try {
+                                                String at = resolveTypeNameToClass(arg.asString(), classNames);
+                                                if (at != null && !at.equals(sourceClass)) {
+                                                    edges.add(new DependencyEdge(sourceClass, at, "throws-generic-arg", md.getNameAsString(), "type_reference", 1));
+                                                }
+                                            } catch (Exception ignored) {
+                                            }
+                                        }
+                                    });
+                                } catch (Exception ignored) {
+                                }
+                            });
+                        } catch (Exception ignored) {
+                        }
+                    });
+                } catch (Exception ignored) {
+                }
+            });
+            cu.findAll(com.github.javaparser.ast.expr.VariableDeclarationExpr.class).forEach(lv -> {
+                try {
+                    String typeName = lv.getElementType().asString();
+                    String target = resolveTypeNameToClass(typeName, classNames);
+                    if (target != null && !target.equals(sourceClass)) {
+                        String vname = lv.getVariables().isEmpty() ? "" : lv.getVariables().get(0).getNameAsString();
+                        edges.add(new DependencyEdge(sourceClass, target, "local-var-type", vname, "type_reference", 1));
+                    }
+                    lv.getElementType().findAll(ClassOrInterfaceType.class).forEach(ct -> {
+                        try {
+                            String ht = resolveTypeNameToClass(ct.asString(), classNames);
+                            if (ht != null && !ht.equals(sourceClass)) {
+                                String vname = lv.getVariables().isEmpty() ? "" : lv.getVariables().get(0).getNameAsString();
+                                edges.add(new DependencyEdge(sourceClass, ht, "local-var-type-generic", vname, "type_reference", 1));
+                            }
+                            ct.getTypeArguments().ifPresent(args -> {
+                                for (com.github.javaparser.ast.type.Type arg : args) {
+                                    try {
+                                        String at = resolveTypeNameToClass(arg.asString(), classNames);
+                                        if (at != null && !at.equals(sourceClass)) {
+                                            String vname = lv.getVariables().isEmpty() ? "" : lv.getVariables().get(0).getNameAsString();
+                                            edges.add(new DependencyEdge(sourceClass, at, "local-var-type-generic-arg", vname, "type_reference", 1));
+                                        }
+                                    } catch (Exception ignored) {
+                                    }
+                                }
+                            });
+                        } catch (Exception ignored) {
+                        }
+                    });
+                } catch (Exception ignored) {
+                }
+            });
+            try {
+                cu.findAll(com.github.javaparser.ast.stmt.ForEachStmt.class).forEach(efs -> {
+                    try {
+                        var v = efs.getVariable();
+                        String vname = v.getVariables().isEmpty() ? "" : v.getVariables().get(0).getNameAsString();
+                        String typeName = v.getElementType().asString();
+                        String target = resolveTypeNameToClass(typeName, classNames);
+                        if (target != null && !target.equals(sourceClass)) {
+                            edges.add(new DependencyEdge(sourceClass, target, "local-var-type", vname, "type_reference", 1));
+                        }
+                        v.getElementType().findAll(ClassOrInterfaceType.class).forEach(ct -> {
+                            try {
+                                String ht = resolveTypeNameToClass(ct.asString(), classNames);
+                                if (ht != null && !ht.equals(sourceClass)) {
+                                    edges.add(new DependencyEdge(sourceClass, ht, "local-var-type-generic", vname, "type_reference", 1));
+                                }
+                                ct.getTypeArguments().ifPresent(args -> {
+                                    for (com.github.javaparser.ast.type.Type arg : args) {
+                                        try {
+                                            String at = resolveTypeNameToClass(arg.asString(), classNames);
+                                            if (at != null && !at.equals(sourceClass)) {
+                                                edges.add(new DependencyEdge(sourceClass, at, "local-var-type-generic-arg", vname, "type_reference", 1));
+                                            }
+                                        } catch (Exception ignored) {
+                                        }
+                                    }
+                                });
+                            } catch (Exception ignored) {
+                            }
+                        });
+                    } catch (Exception ignored) {
+                    }
+                });
+            } catch (Exception ignored) {
+            }
+            // Further-3b: try-with-resources (best-effort for VariableDeclarationExpr resources)
+            try {
+                cu.findAll(com.github.javaparser.ast.stmt.TryStmt.class).forEach(ts -> {
+                    try {
+                        ts.getResources().forEach(res -> {
+                            try {
+                                if (res instanceof com.github.javaparser.ast.expr.VariableDeclarationExpr vde) {
+                                    String typeName = vde.getElementType().asString();
+                                    String target = resolveTypeNameToClass(typeName, classNames);
+                                    if (target != null && !target.equals(sourceClass)) {
+                                        String vname = vde.getVariables().isEmpty() ? "" : vde.getVariables().get(0).getNameAsString();
+                                        edges.add(new DependencyEdge(sourceClass, target, "local-var-type", vname, "type_reference", 1));
+                                    }
+                                    vde.getElementType().findAll(ClassOrInterfaceType.class).forEach(ct -> {
+                                        try {
+                                            String ht = resolveTypeNameToClass(ct.asString(), classNames);
+                                            if (ht != null && !ht.equals(sourceClass)) {
+                                                String vname = vde.getVariables().isEmpty() ? "" : vde.getVariables().get(0).getNameAsString();
+                                                edges.add(new DependencyEdge(sourceClass, ht, "local-var-type-generic", vname, "type_reference", 1));
+                                            }
+                                            ct.getTypeArguments().ifPresent(args -> {
+                                                for (com.github.javaparser.ast.type.Type arg : args) {
+                                                    try {
+                                                        String at = resolveTypeNameToClass(arg.asString(), classNames);
+                                                        if (at != null && !at.equals(sourceClass)) {
+                                                            String vname = vde.getVariables().isEmpty() ? "" : vde.getVariables().get(0).getNameAsString();
+                                                            edges.add(new DependencyEdge(sourceClass, at, "local-var-type-generic-arg", vname, "type_reference", 1));
+                                                        }
+                                                    } catch (Exception ignored) {
+                                                    }
+                                                }
+                                            });
+                                        } catch (Exception ignored) {
+                                        }
+                                    });
+                                }
+                            } catch (Exception ignored) {
+                            }
+                        });
+                    } catch (Exception ignored) {
+                    }
+                });
+            } catch (Exception ignored) {
+            }
+            // B1 + B3: catch clause exception types and generics
+            cu.findAll(com.github.javaparser.ast.stmt.CatchClause.class).forEach(cc -> {
+                try {
+                    var param = cc.getParameter();
+                    if (param == null) return;
+                    String typeName = param.getType().asString();
+                    String target = resolveTypeNameToClass(typeName, classNames);
+                    if (target != null && !target.equals(sourceClass)) {
+                        edges.add(new DependencyEdge(sourceClass, target, "catch-param", param.getNameAsString(), "type_reference", 1));
+                    }
+                    param.getType().findAll(ClassOrInterfaceType.class).forEach(ct -> {
+                        try {
+                            String ht = resolveTypeNameToClass(ct.asString(), classNames);
+                            if (ht != null && !ht.equals(sourceClass)) {
+                                edges.add(new DependencyEdge(sourceClass, ht, "catch-param-generic", param.getNameAsString(), "type_reference", 1));
                             }
                         } catch (Exception ignored) {
                         }
@@ -646,14 +1029,48 @@ public class DependencyAnalyzer {
 
     private String resolveTypeNameToClass(String typeName, Set<String> classNames) {
         if (typeName == null || typeName.isEmpty()) return null;
-        String cleaned = typeName.replaceAll("<.*>", "").replace("[]", "").trim();
+        String cleaned = typeName.replaceAll("<.*>", "").replace("[]", "").replace("?", "").trim();
         if (cleaned.isEmpty()) return null;
+        if (cleaned.equals("var") || cleaned.equals("void") || cleaned.endsWith(".class")) return null;
+        String[] primitives = {"byte","short","int","long","float","double","boolean","char","String"};
+        for (String prim : primitives) {
+            if (cleaned.equals(prim)) return null;
+        }
         if (classNames.contains(cleaned)) return cleaned;
         int dot = cleaned.lastIndexOf('.');
         String simple = dot >= 0 && dot + 1 < cleaned.length() ? cleaned.substring(dot + 1) : cleaned;
-        for (String cn : classNames) {
-            String cnSimple = cn.substring(cn.lastIndexOf('.') + 1);
-            if (simple.equals(cnSimple)) return cn;
+        if (simple.isEmpty()) return null;
+        char c = simple.charAt(0);
+        if (!Character.isUpperCase(c)) return null;
+        String[] noise = {
+            "List","ArrayList","LinkedList","Map","HashMap","LinkedHashMap","TreeMap","Set","HashSet","LinkedHashSet","TreeSet",
+            "Collection","Collections","Iterator","Iterable","Stream","Optional","OptionalInt","OptionalLong","OptionalDouble","Arrays","Objects","StringBuilder","StringBuffer",
+            "BigDecimal","BigInteger","Date","LocalDate","LocalDateTime","Instant","Duration","Path","Paths","Files","UUID",
+            "Exception","RuntimeException","Throwable","Error","Class","Object","Enum",
+            "Function","Consumer","Supplier","Predicate","BiFunction","BiConsumer","UnaryOperator","BinaryOperator","Comparator",
+            "ResponseEntity","HttpStatus","Page","Pageable","PageRequest","Sort",
+            "Logger","Log","Slf4j","LoggerFactory",
+            "Override","Deprecated","SuppressWarnings","Target","Retention","Documented","FunctionalInterface","PostConstruct","PreDestroy"
+        };
+        for (String n : noise) {
+            if (simple.equals(n)) return null;
+        }
+        if (!cleaned.contains(".")) {
+            String match = null;
+            int matchCount = 0;
+            for (String cn : classNames) {
+                String cnSimple = cn.substring(cn.lastIndexOf('.') + 1);
+                if (simple.equals(cnSimple)) {
+                    match = cn;
+                    matchCount++;
+                }
+            }
+            if (matchCount == 1) return match;
+            return null;
+        } else {
+            for (String cn : classNames) {
+                if (cn.endsWith("." + simple) || cn.equals(cleaned)) return cn;
+            }
         }
         return null;
     }
