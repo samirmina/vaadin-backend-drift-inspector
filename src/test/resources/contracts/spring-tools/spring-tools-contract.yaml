@@ -1,0 +1,296 @@
+openapi: 3.0.3
+info:
+  title: Spring Tools MCP Contract
+  version: 1.0.0
+  description: Contract for Spring Boot analysis MCP tools
+
+servers:
+  - url: 'stdio://backend-mcp'
+    description: MCP stdio transport
+
+paths:
+  /tools/spring_find_beans:
+    post:
+      operationId: springFindBeans
+      summary: Find all Spring beans with dependencies
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpringFindBeansRequest'
+      responses:
+        '200':
+          description: List of Spring beans
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpringBeanAnalysis'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Analysis failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /tools/spring_find_endpoints:
+    post:
+      operationId: springFindEndpoints
+      summary: Find all REST endpoints
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpringFindEndpointsRequest'
+      responses:
+        '200':
+          description: List of REST endpoints
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SpringEndpoint'
+        '400':
+          description: Invalid request
+        '500':
+          description: Analysis failed
+
+  /tools/spring_validate_config:
+    post:
+      operationId: springValidateConfig
+      summary: Validate Spring Boot application.yml
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpringValidateConfigRequest'
+      responses:
+        '200':
+          description: Validation result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigValidationResult'
+        '400':
+          description: Invalid request
+        '500':
+          description: Validation failed
+
+  /tools/spring_analyze_vaadin_routes:
+    post:
+      operationId: springAnalyzeVaadinRoutes
+      summary: Cross-tier Vaadin ↔ Spring Boot analysis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VaadinBackendRequest'
+      responses:
+        '200':
+          description: Cross-tier mapping
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CrossTierResult'
+        '400':
+          description: Invalid request
+        '500':
+          description: Analysis failed
+
+components:
+  schemas:
+    SpringFindBeansRequest:
+      type: object
+      required:
+        - project_path
+      properties:
+        project_path:
+          type: string
+          description: Absolute path to Spring Boot project root
+        include_dependencies:
+          type: boolean
+          default: true
+          description: Include bean dependencies
+        include_cycles:
+          type: boolean
+          default: false
+          description: Detect circular dependencies
+
+    SpringFindEndpointsRequest:
+      type: object
+      required:
+        - project_path
+      properties:
+        project_path:
+          type: string
+        group_by_controller:
+          type: boolean
+          default: true
+
+    SpringValidateConfigRequest:
+      type: object
+      required:
+        - project_path
+      properties:
+        project_path:
+          type: string
+        profile:
+          type: string
+          default: ''
+
+    VaadinBackendRequest:
+      type: object
+      required:
+        - project_path
+        - backend_path
+      properties:
+        project_path:
+          type: string
+          description: Path to Vaadin project root
+        backend_path:
+          type: string
+          description: Path to Spring Boot backend root
+
+    SpringBeanAnalysis:
+      type: object
+      properties:
+        beans:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpringBean'
+        endpoints:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpringEndpoint'
+        cycles:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+
+    SpringBean:
+      type: object
+      required:
+        - name
+        - className
+        - type
+        - dependencies
+      properties:
+        name:
+          type: string
+        className:
+          type: string
+        type:
+          type: string
+          enum: [Service, Repository, Component, Configuration, Controller, "Configuration Bean"]
+        dependencies:
+          type: array
+          items:
+            type: string
+
+    SpringEndpoint:
+      type: object
+      required:
+        - controllerClass
+        - methodName
+        - httpMethod
+        - path
+        - returnType
+        - paramTypes
+        - paramNames
+        - paramAnnotations
+        - serviceCalled
+      properties:
+        controllerClass:
+          type: string
+        methodName:
+          type: string
+        httpMethod:
+          type: string
+          enum: [GET, POST, PUT, DELETE, PATCH]
+        path:
+          type: string
+        returnType:
+          type: string
+        paramTypes:
+          type: array
+          items:
+            type: string
+        paramNames:
+          type: array
+          items:
+            type: string
+        paramAnnotations:
+          type: array
+          items:
+            type: string
+        serviceCalled:
+          type: string
+
+    ConfigValidationResult:
+      type: object
+      required:
+        - valid
+        - errors
+        - warnings
+        - unknownProperties
+        - missingRequired
+      properties:
+        valid:
+          type: boolean
+        errors:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+        unknownProperties:
+          type: array
+          items:
+            type: string
+        missingRequired:
+          type: array
+          items:
+            type: string
+
+    CrossTierResult:
+      type: object
+      properties:
+        vaadinViews:
+          type: integer
+        backendEndpoints:
+          type: integer
+        mappings:
+          type: array
+          items:
+            type: object
+            properties:
+              view:
+                type: string
+              route:
+                type: string
+              injectedServices:
+                type: array
+                items:
+                  type: string
+              hasBackendEndpoint:
+                type: boolean
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
