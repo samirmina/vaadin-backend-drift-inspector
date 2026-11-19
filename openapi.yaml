@@ -1,0 +1,751 @@
+openapi: 3.0.3
+info:
+  title: Vaadin Backend Drift Inspector MCP API
+  description: |
+    Pure Java MCP server to detect drift between Spring Boot backend and Vaadin views.
+    Exposes 26 tools for backend analysis, security scanning, data flow analysis,
+    OpenAPI drift detection, ArchUnit governance, cross-tier verification, and more.
+  version: 1.0.0
+  contact:
+    name: Backend MCP Team
+    email: team@backendmcp.io
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+  - url: https://api.backendmcp.io
+    description: Production server
+
+paths:
+  /mcp:
+    post:
+      summary: Handle MCP JSON-RPC request
+      description: |
+        Accepts a JSON-RPC 2.0 request and returns a JSON-RPC 2.0 response.
+        This is the Streamable HTTP + SSE MCP endpoint.
+      operationId: handleMcpRequest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                jsonrpc:
+                  type: string
+                  example: "2.0"
+                id:
+                  type: string
+                method:
+                  type: string
+                  description: MCP method name (e.g., tools/list, tools/call)
+                params:
+                  type: object
+                  description: Method parameters
+      responses:
+        '200':
+          description: JSON-RPC response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jsonrpc:
+                    type: string
+                  id:
+                  result:
+                    type: object
+                  error:
+                    type: object
+        '204':
+          description: Notification (no response required)
+
+  /mcp/sse:
+    get:
+      summary: Server-sent events stream
+      description: |
+        SSE endpoint for server-to-client messages (logging, progress notifications).
+        Clients connect with a GET request and receive events as text/event-stream.
+      operationId: mcpSseStream
+      responses:
+        '200':
+          description: Event stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /analyze/drift:
+    post:
+      summary: Analyze drift between Spring Boot backend and Vaadin frontend
+      description: |
+        Detects orphaned bindings, missing UI features, and structural issues
+        between backend controllers/services and Vaadin views/components.
+      operationId: analyzeDrift
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - backendRoot
+                - vaadinRoot
+              properties:
+                backendRoot:
+                  type: string
+                  description: Path to backend source root
+                  example: "/path/to/backend/src/main/java"
+                vaadinRoot:
+                  type: string
+                  description: Path to Vaadin source root
+                  example: "/path/to/vaadin/src/main/java"
+                configFile:
+                  type: string
+                  description: Optional config file path
+                  default: "drift-inspector.yaml"
+      responses:
+        '200':
+          description: Drift analysis report
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orphanedBindings:
+                    type: array
+                    items:
+                      type: object
+                  missingUiFeatures:
+                    type: array
+                    items:
+                      type: object
+                  structuralIssues:
+                    type: array
+                    items:
+                      type: object
+                  summary:
+                    type: string
+
+  /analyze/drift/incremental:
+    post:
+      summary: Analyze drift with incremental caching
+      description: |
+        Analyze drift with MapDB cache (SHA-256 + mtime) for faster repeated runs
+        on large codebases.
+      operationId: analyzeDriftIncremental
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - backendRoot
+                - vaadinRoot
+              properties:
+                backendRoot:
+                  type: string
+                vaadinRoot:
+                  type: string
+                configFile:
+                  type: string
+                  default: "drift-inspector.yaml"
+                cacheDir:
+                  type: string
+                  default: ".drift-cache"
+      responses:
+        '200':
+          description: Incremental drift analysis report
+
+  /analyze/backend:
+    post:
+      summary: Deep analysis of Spring Boot backend
+      description: |
+        Analyzes controllers, services, repositories, entities, DTOs, and enums.
+      operationId: analyzeBackend
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - backendRoot
+              properties:
+                backendRoot:
+                  type: string
+                configFile:
+                  type: string
+                  default: "drift-inspector.yaml"
+      responses:
+        '200':
+          description: Backend analysis report
+
+  /analyze/vaadin:
+    post:
+      summary: Comprehensive Vaadin Flow analysis
+      description: |
+        Analyzes views, components, binders, grids, navigation, and security annotations.
+      operationId: analyzeVaadinFull
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - vaadinRoot
+              properties:
+                vaadinRoot:
+                  type: string
+                configFile:
+                  type: string
+                  default: "drift-inspector.yaml"
+      responses:
+        '200':
+          description: Vaadin analysis report
+
+  /analyze/dataflow:
+    post:
+      summary: Analyze data flow from controllers through services to repositories
+      description: |
+        Detects N+1 queries, missing @Transactional, taint tracking, SpEL issues,
+        and lazy loading risks.
+      operationId: analyzeDataflow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - backendRoot
+              properties:
+                backendRoot:
+                  type: string
+                vaadinRoot:
+                  type: string
+                configFile:
+                  type: string
+                  default: "drift-inspector.yaml"
+      responses:
+        '200':
+          description: Data flow analysis report
+
+  /analyze/openapi:
+    post:
+      summary: Parse and analyze OpenAPI/Swagger specification
+      description: |
+        Extracts endpoints, schemas, security schemes, and parameters from
+        OpenAPI/YAML or JSON specification files.
+      operationId: analyzeOpenApi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - backendRoot
+              properties:
+                backendRoot:
+                  type: string
+                specFile:
+                  type: string
+                  description: Optional specific OpenAPI spec file path
+                configFile:
+                  type: string
+                  default: "drift-inspector.yaml"
+      responses:
+        '200':
+          description: OpenAPI analysis report
+
+  /analyze/openapi/drift:
+    post:
+      summary: Compare Spring Boot controllers against OpenAPI spec and Vaadin views
+      description: |
+        Detects drift including missing endpoints, method mismatches, security gaps,
+        parameter/response inconsistencies.
+      operationId: analyzeOpenApiDrift
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - backendRoot
+                - vaadinRoot
+              properties:
+                backendRoot:
+                  type: string
+                vaadinRoot:
+                  type: string
+      responses:
+        '200':
+          description: OpenAPI drift analysis report
+
+  /analyze/security:
+    post:
+      summary: Run security intent analysis on Spring Boot backend
+      description: |
+        Finds vulnerabilities and security issues across 8 categories.
+      operationId: securityScan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - backendRoot
+              properties:
+                backendRoot:
+                  type: string
+                configFile:
+                  type: string
+                  default: "drift-inspector.yaml"
+      responses:
+        '200':
+          description: Security scan report
+
+  /analyze/userflow:
+    post:
+      summary: Analyze user navigation flows in Vaadin applications
+      description: |
+        Builds a graph of views and navigation edges. Returns Mermaid flowchart.
+      operationId: analyzeUserFlow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - vaadinRoot
+              properties:
+                vaadinRoot:
+                  type: string
+      responses:
+        '200':
+          description: User flow analysis report
+
+  /analyze/navigation:
+    post:
+      summary: Analyze Vaadin navigation, layout, theming, and interactive elements
+      operationId: analyzeNavigation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - vaadinRoot
+              properties:
+                vaadinRoot:
+                  type: string
+      responses:
+        '200':
+          description: Navigation analysis report
+
+  /analyze/capability-map:
+    post:
+      summary: Generate C4 architecture diagram (Mermaid)
+      description: |
+        Shows backend capabilities and Vaadin views in a C4 component diagram.
+      operationId: generateCapabilityMap
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - backendRoot
+                - vaadinRoot
+              properties:
+                backendRoot:
+                  type: string
+                vaadinRoot:
+                  type: string
+      responses:
+        '200':
+          description: Capability map report
+
+  /analyze/cross-tier:
+    post:
+      summary: Cross-tier verification between backend endpoints and Vaadin views
+      description: |
+        Verifies mapping between Spring Boot backend endpoints and Vaadin frontend views.
+      operationId: verifyCrossTier
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - backendRoot
+                - vaadinRoot
+              properties:
+                backendRoot:
+                  type: string
+                vaadinRoot:
+                  type: string
+      responses:
+        '200':
+          description: Cross-tier verification report
+
+  /analyze/dead-code:
+    post:
+      summary: Detect dead/uncovered code using JaCoCo coverage data
+      operationId: detectDeadCode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - projectRoot
+              properties:
+                projectRoot:
+                  type: string
+                jacocoReportPath:
+                  type: string
+                  description: Optional custom path to jacoco.xml report
+      responses:
+        '200':
+          description: Dead code analysis report
+
+  /analyze/archunit:
+    post:
+      summary: Run ArchUnit architecture rules against a target project
+      operationId: analyzeArchUnit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - projectRoot
+              properties:
+                projectRoot:
+                  type: string
+                category:
+                  type: string
+                  description: Rule category: transaction, security, repository, architecture, or all
+                  default: "all"
+      responses:
+        '200':
+          description: ArchUnit analysis report
+
+  /platform/build:
+    post:
+      summary: Build a target project (Maven or Gradle)
+      operationId: buildProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - projectRoot
+              properties:
+                projectRoot:
+                  type: string
+                cleanFirst:
+                  type: boolean
+                  default: false
+      responses:
+        '200':
+          description: Build result
+
+  /platform/test:
+    post:
+      summary: Run tests on a target project (Maven or Gradle)
+      operationId: testProject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - projectRoot
+              properties:
+                projectRoot:
+                  type: string
+      responses:
+        '200':
+          description: Test result
+
+  /platform/coverage:
+    post:
+      summary: Collect JaCoCo coverage data from a target project
+      operationId: collectCoverage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - projectRoot
+              properties:
+                projectRoot:
+                  type: string
+      responses:
+        '200':
+          description: Coverage collection result
+
+  /platform/runtime/trace:
+    post:
+      summary: Run target application with tracing agent attached
+      description: |
+        Captures method call traces with timing and exception data.
+      operationId: traceRuntime
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - projectRoot
+                - agentJar
+                - mainClass
+              properties:
+                projectRoot:
+                  type: string
+                agentJar:
+                  type: string
+                mainClass:
+                  type: string
+                outputFile:
+                  type: string
+                jvmArgs:
+                  type: array
+                  items:
+                    type: string
+                timeoutMinutes:
+                  type: integer
+                  default: 10
+      responses:
+        '200':
+          description: Runtime tracing result
+
+  /platform/runtime/trace/jar:
+    post:
+      summary: Run fat JAR with tracing agent attached
+      operationId: traceRuntimeJar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - fatJar
+                - agentJar
+              properties:
+                fatJar:
+                  type: string
+                agentJar:
+                  type: string
+                outputFile:
+                  type: string
+                jvmArgs:
+                  type: array
+                  items:
+                    type: string
+                timeoutMinutes:
+                  type: integer
+                  default: 10
+      responses:
+        '200':
+          description: JAR tracing result
+
+  /platform/platform-analysis:
+    post:
+      summary: Full platform analysis
+      description: |
+        Builds backend/Vaadin projects, runs tests, executes all analyzers,
+        and collects coverage data.
+      operationId: analyzePlatform
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - backendRoot
+              properties:
+                backendRoot:
+                  type: string
+                vaadinRoot:
+                  type: string
+                openApiSpec:
+                  type: string
+                configFile:
+                  type: string
+                  default: "drift-inspector.yaml"
+                timeoutMinutes:
+                  type: integer
+                  default: 10
+      responses:
+        '200':
+          description: Platform analysis result
+
+  /platform/test/ui:
+    post:
+      summary: Run Playwright smoke tests against a running Vaadin application
+      operationId: testVaadinUi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - baseUrl
+              properties:
+                baseUrl:
+                  type: string
+                headless:
+                  type: boolean
+                  default: true
+                timeoutSeconds:
+                  type: integer
+                  default: 30
+                browserArgs:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Vaadin UI test result
+
+components:
+  schemas:
+    DriftReport:
+      type: object
+      properties:
+        orphanedVaadinBindings:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrphanedBinding'
+        missingUiForBackendFeatures:
+          type: array
+          items:
+            $ref: '#/components/schemas/MissingUiFeature'
+        structuralIssues:
+          type: array
+          items:
+            $ref: '#/components/schemas/StructuralIssue'
+        summary:
+          type: string
+
+    OrphanedBinding:
+      type: object
+      properties:
+        binderName:
+          type: string
+        fieldName:
+          type: string
+        viewClass:
+          type: string
+
+    MissingUiFeature:
+      type: object
+      properties:
+        backendFeature:
+          type: string
+        vaadinView:
+          type: string
+        reason:
+          type: string
+
+    StructuralIssue:
+      type: object
+      properties:
+        type:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+
+    SecurityFinding:
+      type: object
+      properties:
+        className:
+          type: string
+        methodName:
+          type: string
+        severity:
+          type: string
+        description:
+          type: string
+
+    OpenApiEndpoint:
+      type: object
+      properties:
+        httpMethod:
+          type: string
+        path:
+          type: string
+        controllerClass:
+          type: string
+        methodName:
+          type: string
+
+    SecurityAuthzDrift:
+      type: object
+      properties:
+        endpoint:
+          type: string
+        driftType:
+          type: string
+        severity:
+          type: string
+        description:
+          type: string
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+tags:
+  - name: drift
+    description: Drift detection operations
+  - name: security
+    description: Security analysis operations
+  - name: dataflow
+    description: Data flow analysis operations
+  - name: openapi
+    description: OpenAPI/Swagger analysis operations
+  - name: archunit
+    description: ArchUnit architecture governance operations
+  - name: platform
+    description: Platform build, test, coverage operations
+  - name: capability
+    description: Capability map generation operations
+  - name: verification
+    description: Cross-tier verification operations
+  - name: ui
+    description: Vaadin UI testing operations
