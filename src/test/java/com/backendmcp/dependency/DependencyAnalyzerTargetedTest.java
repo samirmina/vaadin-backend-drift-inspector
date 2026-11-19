@@ -179,8 +179,8 @@ class DependencyAnalyzerTargetedTest {
     }
 
     @Test
-    void ambiguousSimpleNameCollisionIsIgnored() throws Exception {
-        Path dir = Files.createTempDirectory("da-ambig-");
+    void samePackageCandidateWinsOnSimpleNameCollision() throws Exception {
+        Path dir = Files.createTempDirectory("da-samepkg-");
         Path pkg1 = dir.resolve("com/a");
         Path pkg2 = dir.resolve("com/b");
         Files.createDirectories(pkg1);
@@ -200,10 +200,134 @@ class DependencyAnalyzerTargetedTest {
             }
             """);
         DependencyModel model = new DependencyAnalyzer(dir).analyze(dir);
+        boolean resolvesToSamePackage = model.edges().stream().anyMatch(e ->
+            "type_reference".equals(e.dependencyType())
+            && e.sourceClass().equals("com.a.UserA")
+            && e.targetClass().equals("com.a.Shared"));
+        boolean resolvesToOtherPackage = model.edges().stream().anyMatch(e ->
+            "type_reference".equals(e.dependencyType())
+            && e.sourceClass().equals("com.a.UserA")
+            && e.targetClass().equals("com.b.Shared"));
+        assertTrue(resolvesToSamePackage, "expected same-package resolution to com.a.Shared, edges=" + model.edges());
+        assertFalse(resolvesToOtherPackage, "did not expect resolution to com.b.Shared, edges=" + model.edges());
+    }
+
+    @Test
+    void ambiguousSimpleNameCollisionIsIgnored() throws Exception {
+        Path dir = Files.createTempDirectory("da-ambig-");
+        Path pkg1 = dir.resolve("com/a");
+        Path pkg2 = dir.resolve("com/b");
+        Path pkg3 = dir.resolve("com/c");
+        Files.createDirectories(pkg1);
+        Files.createDirectories(pkg2);
+        Files.createDirectories(pkg3);
+        Files.writeString(pkg1.resolve("Shared.java"), """
+            package com.a;
+            public class Shared { }
+            """);
+        Files.writeString(pkg2.resolve("Shared.java"), """
+            package com.b;
+            public class Shared { }
+            """);
+        Files.writeString(pkg3.resolve("UserC.java"), """
+            package com.c;
+            public class UserC {
+                public void m(Shared s) { }
+            }
+            """);
+        DependencyModel model = new DependencyAnalyzer(dir).analyze(dir);
         boolean hasAmbiguousResolved = model.edges().stream().anyMatch(e ->
             "type_reference".equals(e.dependencyType())
-            && (e.targetClass().equals("com.a.Shared") || e.targetClass().equals("com.b.Shared"))
-            && (e.sourceMethod() != null && (e.sourceMethod().contains("param") || e.sourceMethod().contains("s"))));
-        assertFalse(hasAmbiguousResolved, "expected no resolved edge to ambiguous Shared, edges=" + model.edges());
+            && e.sourceClass().equals("com.c.UserC")
+            && (e.targetClass().equals("com.a.Shared") || e.targetClass().equals("com.b.Shared")));
+        assertFalse(hasAmbiguousResolved, "expected no resolved edge to ambiguous Shared from com.c, edges=" + model.edges());
+    }
+
+    @Test
+    void tryWithResourcesLocalVarEdge() throws Exception {
+        Path dir = Files.createTempDirectory("da-tryres-");
+        Path pkg = dir.resolve("com/res");
+        Files.createDirectories(pkg);
+        Files.writeString(pkg.resolve("Res.java"), """
+            package com.res;
+            public class Res implements AutoCloseable { public void close(){} }
+            """);
+        Files.writeString(pkg.resolve("User.java"), """
+            package com.res;
+            import java.io.BufferedReader;
+            public class User {
+                public void go() {
+                    try (Res r = new Res()) { }
+                }
+            }
+            """);
+        DependencyModel model = new DependencyAnalyzer(dir).analyze(dir);
+        boolean hasRes = model.edges().stream().anyMatch(e ->
+            "type_reference".equals(e.dependencyType())
+            && "com.res.User".equals(e.sourceClass())
+            && "com.res.Res".equals(e.targetClass())
+            && e.sourceMethod() != null && e.sourceMethod().startsWith("local-var"));
+        assertTrue(hasRes, "expected local-var* edge to Res from try-with-resources, edges=" + model.edges());
+    }
+
+    @Test
+    void inheritanceEdgesForExtendsAndImplements() throws Exception {
+        Path dir = Files.createTempDirectory("da-inherit-");
+        Path pkg = dir.resolve("com/inherit");
+        Files.createDirectories(pkg);
+        Files.writeString(pkg.resolve("Base.java"), """
+            package com.inherit;
+            public class Base { }
+            """);
+        Files.writeString(pkg.resolve("Iface.java"), """
+            package com.inherit;
+            public interface Iface { }
+            """);
+        Files.writeString(pkg.resolve("Child.java"), """
+            package com.inherit;
+            public class Child extends Base implements Iface { }
+            """);
+        DependencyModel model = new DependencyAnalyzer(dir).analyze(dir);
+        boolean hasExtends = model.edges().stream().anyMatch(e ->
+            "inheritance".equals(e.dependencyType())
+            && "extends".equals(e.sourceMethod())
+            && "com.inherit.Child".equals(e.sourceClass())
+            && "com.inherit.Base".equals(e.targetClass()));
+        boolean hasImpl = model.edges().stream().anyMatch(e ->
+            "inheritance".equals(e.dependencyType())
+            && "implements".equals(e.sourceMethod())
+            && "com.inherit.Child".equals(e.sourceClass())
+            && "com.inherit.Iface".equals(e.targetClass()));
+        assertTrue(hasExtends, "expected extends edge Base, edges=" + model.edges());
+        assertTrue(hasImpl, "expected implements edge Iface, edges=" + model.edges());
+    }
+
+    @Test
+    void catchParamGenericArgEdge() throws Exception {
+        Path dir = Files.createTempDirectory("da-catchgen-");
+        Path pkg = dir.resolve("com/catchg");
+        Files.createDirectories(pkg);
+        Files.writeString(pkg.resolve("Inner.java"), """
+            package com.catchg;
+            public class Inner extends Exception { }
+            """);
+        Files.writeString(pkg.resolve("Wrapper.java"), """
+            package com.catchg;
+            public class Wrapper<T extends Exception> extends Exception { }
+            """);
+        Files.writeString(pkg.resolve("User.java"), """
+            package com.catchg;
+            public class User {
+                public void run() {
+                    try { } catch (Wrapper<Inner> w) { }
+                }
+            }
+            """);
+        DependencyModel model = new DependencyAnalyzer(dir).analyze(dir);
+        boolean hasArg = model.edges().stream().anyMatch(e ->
+            "type_reference".equals(e.dependencyType())
+            && "catch-param-generic-arg".equals(e.sourceMethod())
+            && e.targetClass().endsWith("Inner"));
+        assertTrue(hasArg, "expected catch-param-generic-arg edge to Inner, edges=" + model.edges());
     }
 }

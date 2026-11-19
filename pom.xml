@@ -382,6 +382,10 @@
                         <exclude>**/*IntegrationTest.java</exclude>
                     </excludes>
                     <useFile>false</useFile>
+                    <environmentVariables>
+                        <PLAYWRIGHT_TESTS>${env.PLAYWRIGHT_TESTS}</PLAYWRIGHT_TESTS>
+                        <BASE_URL>${env.BASE_URL}</BASE_URL>
+                    </environmentVariables>
                 </configuration>
             </plugin>
             <plugin>

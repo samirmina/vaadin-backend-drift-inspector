@@ -45,10 +45,19 @@ All notable changes to this project will be documented in this file.
 - **Benchmark Analysis** — `benchmark_analysis` MCP tool for analyzer performance benchmarking
 - **drift-inspector.yaml wiring** — optional `configFile` parameter on all 14 analysis MCP tools
 
+### Changed (2026-11-19 alignment)
+- **Runtime clarified:** primary supported runtime is MCP stdio server (`java -jar ...`), not a picocli `--cli` interface (not wired in current code). README/docs aligned to actual entrypoint and startup behavior.
+- **Kilo startup:** verified shaded jar build at `target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar` (Main-Class `com.backendmcp.Main`) and repeatable stdio `initialize`/`tools/list` handshake (stdout-only JSON-RPC).
+- **Build/test evidence:** focused `*DependencyAnalyzer*Test` (11) and full suite `mvn -B test` (1711 tests, 0 failures, 0 errors, 6 skipped) passing after dependency analyzer refactor fixes.
+- **Working tree hygiene:** removed untracked stale `.bak` copies; retained safe `.deleted` marker handling; added `.analysis-cache/` and `*.bak` ignores.
+
 ### Testing
-- 1668 tests passing (unit, integration, smoke, coverage, property-based)
-- JaCoCo coverage: 94% line / 89% branch overall
-- New test coverage for `SecretsScanner`, `SecurityDeepScanAnalyzer`, `PipelineAnalyzer`, `PerformanceAnalyzer`
+- 1711 tests passing locally (6 skipped) in latest `mvn -B test` run (2026-11-19); prior counts in older notes may differ by scope/environment.
+- JaCoCo/coverage metrics should be taken from generated reports for the same build.
+
+### Planned
+- Implement or formally retire documented CLI mode and align CI jobs that assume CLI flags.
+- Continue transport/auth hardening and documentation for optional HTTP/SSE mode if required.
 
 ### Planned
 - GitHub Actions CI workflow

@@ -37,6 +37,8 @@ reports/
 # Disabled / backup source files
 *.disabled
 *.backup
+*.deleted
+*.bak
 
 # Temporary files
 *.tmp
@@ -55,3 +57,6 @@ drift-inspector.yaml
 
 # Settings & planning docs
 .github/settings/settings.xml
+
+# Local analysis cache
+.analysis-cache/
