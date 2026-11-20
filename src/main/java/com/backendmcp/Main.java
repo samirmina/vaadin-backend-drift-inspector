@@ -1,12 +1,13 @@
 package com.backendmcp;
 
-import org.springframework.boot.Banner;
-import org.springframework.boot.SpringApplication;
-import com.backendmcp.mcp.McpServerApplication;
-
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
+import com.backendmcp.mcp.McpServerApplication;
+import org.springframework.boot.Banner;
+import org.springframework.boot.SpringApplication;
+
+import java.util.Arrays;
 
 /**
  * Entry point for the Vaadin Backend Drift Inspector MCP server.
@@ -16,16 +17,101 @@ import ch.qos.logback.classic.LoggerContext;
  * the MCP stdio JSON-RPC protocol.
  * <p>
  * MCP clients connect via {@code java -jar vaadin-backend-drift-inspector-*.jar}.
- * The banner is disabled and logging is routed to stderr so that stdout carries
- * ONLY JSON-RPC messages, as required by the MCP stdio transport.
+ * In default stdio mode the banner is disabled and console logging is routed to stderr so that
+ * stdout carries ONLY JSON-RPC messages. In servlet/HTTP mode (or when stdio runner is disabled)
+ * logging remains enabled for diagnostics.
  */
 public class Main {
 
     public static void main(String[] args) {
-        silenceConsoleLogging();
+        if (shouldSilenceConsoleLogging(args)) {
+            silenceConsoleLogging();
+        }
         SpringApplication application = new SpringApplication(McpServerApplication.class);
         application.setBannerMode(Banner.Mode.OFF);
         application.run(args);
+    }
+
+    static boolean shouldSilenceConsoleLogging(String[] args) {
+        // Explicit stdio disable (HTTP/test/servlet contract runs) -> keep diagnostics.
+        if (isFalseProperty(args, "mcp.stdio.enabled")) {
+            return false;
+        }
+        // Servlet/web modes keep logging; stdio MCP must keep stdout protocol-only.
+        String webType = propertyValue(args, "spring.main.web-application-type");
+        if (webType != null && !"none".equalsIgnoreCase(webType.trim())) {
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean isFalseProperty(String[] args, String key) {
+        String value = propertyValue(args, key);
+        return value != null && "false".equalsIgnoreCase(value.trim());
+    }
+
+    private static String propertyValue(String[] args, String key) {
+        if (args != null) {
+            for (String arg : args) {
+                if (arg == null) {
+                    continue;
+                }
+                String prefix = "--" + key + "=";
+                if (arg.startsWith(prefix)) {
+                    return arg.substring(prefix.length());
+                }
+            }
+        }
+        String sys = System.getProperty(key);
+        if (sys != null) {
+            return sys;
+        }
+        return firstSpringApplicationJsonValue(key);
+    }
+
+    private static String firstSpringApplicationJsonValue(String key) {
+        String json = System.getenv("SPRING_APPLICATION_JSON");
+        if (json == null || json.isBlank()) {
+            json = System.getProperty("SPRING_APPLICATION_JSON");
+        }
+        if (json == null || json.isBlank()) {
+            json = System.getProperty("spring.application.json");
+        }
+        if (json == null || json.isBlank()) {
+            return null;
+        }
+        // Minimal extraction without adding JSON deps in Main bootstrap path.
+        // Handles values like "mcp.stdio.enabled":false and "spring.main.web-application-type":"servlet"
+        String needle = "\"" + key + "\"";
+        int i = json.indexOf(needle);
+        if (i < 0) {
+            return null;
+        }
+        int colon = json.indexOf(':', i + needle.length());
+        if (colon < 0) {
+            return null;
+        }
+        int j = colon + 1;
+        while (j < json.length() && Character.isWhitespace(json.charAt(j))) {
+            j++;
+        }
+        if (j >= json.length()) {
+            return null;
+        }
+        char c = json.charAt(j);
+        if (c == '"') {
+            int end = json.indexOf('"', j + 1);
+            return end > j ? json.substring(j + 1, end) : null;
+        }
+        int end = j;
+        while (end < json.length()) {
+            char ch = json.charAt(end);
+            if (ch == ',' || ch == '}' || Character.isWhitespace(ch)) {
+                break;
+            }
+            end++;
+        }
+        return end > j ? json.substring(j, end) : null;
     }
 
     /**

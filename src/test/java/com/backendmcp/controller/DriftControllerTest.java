@@ -1,11 +1,9 @@
 package com.backendmcp.controller;
 
 import com.backendmcp.mcp.McpRequestHandler;
-import com.backendmcp.mcp.prompts.PromptsConfig;
-import com.backendmcp.mcp.resources.ResourcesConfig;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,68 +15,77 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DriftControllerTest {
 
+    private final ObjectMapper mapper = new ObjectMapper();
+
+    private DriftController controller() {
+        return new DriftController(new McpRequestHandler(List.of(), Map.of(), Map.of()), mapper);
+    }
+
     @Test
     void testControllerConstruction() {
-        DriftController controller = new DriftController(
-                List.of(), Map.of(), Map.of()
-        );
-        assertNotNull(controller);
+        assertNotNull(controller());
     }
 
     @Test
     void testAnalyzeDriftMissingBackendRootReturnsBadRequest() {
-        DriftController controller = new DriftController(
-                List.of(), Map.of(), Map.of()
-        );
-
-        Map<String, String> request = Map.of("vaadinRoot", "/some/path");
-        ResponseEntity<Map<String, Object>> response = controller.analyzeDrift(request);
-
-        assertNotNull(response);
-        assertEquals(400, response.getStatusCodeValue());
-        assertEquals("backendRoot and vaadinRoot are required", response.getBody().get("error"));
+        ResponseEntity<Object> response = controller().analyzeDrift(Map.of("vaadinRoot", "/some/path"));
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals("backendRoot and vaadinRoot are required", ((Map<?, ?>) response.getBody()).get("error"));
     }
 
     @Test
     void testAnalyzeDriftMissingVaadinRootReturnsBadRequest() {
-        DriftController controller = new DriftController(
-                List.of(), Map.of(), Map.of()
-        );
-
-        Map<String, String> request = Map.of("backendRoot", "/some/path");
-        ResponseEntity<Map<String, Object>> response = controller.analyzeDrift(request);
-
-        assertNotNull(response);
-        assertEquals(400, response.getStatusCodeValue());
-        assertEquals("backendRoot and vaadinRoot are required", response.getBody().get("error"));
+        ResponseEntity<Object> response = controller().analyzeDrift(Map.of("backendRoot", "/some/path"));
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals("backendRoot and vaadinRoot are required", ((Map<?, ?>) response.getBody()).get("error"));
     }
 
     @Test
     void testAnalyzeDriftMissingBothReturnsBadRequest() {
-        DriftController controller = new DriftController(
-                List.of(), Map.of(), Map.of()
+        ResponseEntity<Object> response = controller().analyzeDrift(Map.of());
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals("backendRoot and vaadinRoot are required", ((Map<?, ?>) response.getBody()).get("error"));
+    }
+
+    @Test
+    void testAnalyzeDriftBlankParamsReturnsBadRequest() {
+        ResponseEntity<Object> response = controller().analyzeDrift(Map.of("backendRoot", "  ", "vaadinRoot", ""));
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals("backendRoot and vaadinRoot are required", ((Map<?, ?>) response.getBody()).get("error"));
+    }
+
+    @Test
+    void testAnalyzeDriftBuildsEscapedJsonRpcRequest() throws Exception {
+        // Special characters must be safely JSON-escaped (no string-concat breakage).
+        Map<String, String> req = Map.of(
+                "backendRoot", "C:\\tmp\\back\"end\nline",
+                "vaadinRoot", "/tmp/vaadin\t\"root\""
         );
-
-        Map<String, String> request = Map.of();
-        ResponseEntity<Map<String, Object>> response = controller.analyzeDrift(request);
-
-        assertNotNull(response);
-        assertEquals(400, response.getStatusCodeValue());
-        assertEquals("backendRoot and vaadinRoot are required", response.getBody().get("error"));
+        ResponseEntity<Object> response = controller().analyzeDrift(req);
+        assertTrue(response.getStatusCode().is2xxSuccessful() || response.getStatusCode().is5xxServerError(),
+                "status=" + response.getStatusCode());
+        assertNotNull(response.getBody());
+        if (response.getStatusCode().is2xxSuccessful()) {
+            assertTrue(response.getBody() instanceof JsonNode, "success should return JSON-RPC node");
+            JsonNode node = (JsonNode) response.getBody();
+            assertEquals("2.0", node.path("jsonrpc").asText());
+            assertEquals("drift-1", node.path("id").asText());
+            assertTrue(node.has("result") || node.has("error"), node.toString());
+        } else {
+            assertTrue(response.getBody() instanceof Map, "server error should return error map");
+        }
     }
 
     @Test
     void testControllerHasRestControllerAnnotation() {
-        RestController annotation = DriftController.class.getAnnotation(RestController.class);
-        assertNotNull(annotation);
+        assertNotNull(DriftController.class.getAnnotation(RestController.class));
     }
 
     @Test
     void testRequestMappingAnnotation() {
         RequestMapping annotation = DriftController.class.getAnnotation(RequestMapping.class);
         assertNotNull(annotation);
-        String[] paths = annotation.value();
-        assertEquals(1, paths.length);
-        assertEquals("/drift", paths[0]);
+        assertEquals(1, annotation.value().length);
+        assertEquals("/drift", annotation.value()[0]);
     }
 }

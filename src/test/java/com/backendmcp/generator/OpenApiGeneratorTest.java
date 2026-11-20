@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.Modifier;
-import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
 import java.nio.file.Path;
 
@@ -13,18 +13,25 @@ import static org.junit.jupiter.api.Assertions.*;
 class OpenApiGeneratorTest {
 
     @Test
-    void testGeneratorHasPrivateConstructor() {
-        java.lang.reflect.Constructor<?> ctor = OpenApiGenerator.class.getDeclaredConstructors()[0];
+    void testGeneratorHasPrivateConstructor() throws Exception {
+        java.lang.reflect.Constructor<?> ctor = OpenApiGenerator.class.getDeclaredConstructor();
         assertTrue(Modifier.isPrivate(ctor.getModifiers()));
+        ctor.setAccessible(true);
+        assertNotNull(ctor.newInstance());
     }
 
     @Test
     void testGenerateWithExistingTestData() throws Exception {
         Path backendRoot = Path.of("/mnt/d/WSL/backend-mcp/test-data/backend");
-        Path outputFile = java.nio.file.Files.createTempFile("openapi", ".yaml");
+        Path outputFile = Files.createTempFile("openapi", ".yaml");
         OpenApiGenerator.GenerationResult result = OpenApiGenerator.generate(backendRoot, outputFile);
         assertNotNull(result);
         assertNotNull(result.errors);
+        assertTrue(Files.exists(outputFile));
+        String yaml = Files.readString(outputFile);
+        assertTrue(yaml.contains("openapi: 3.0.3"));
+        assertTrue(yaml.contains("paths:"));
+        assertTrue(yaml.contains("components:"));
     }
 
     @Test
@@ -44,5 +51,31 @@ class OpenApiGeneratorTest {
         Path backendRoot = Path.of("/mnt/d/WSL/backend-mcp/test-data/backend");
         OpenApiGenerator.GenerationResult result = OpenApiGenerator.generate(backendRoot, null);
         assertTrue(result.success);
+        assertNotNull(result.outputFile);
+    }
+
+    @Test
+    void testGenerateWithEmptyBackend(@TempDir Path emptyBackend, @TempDir Path outDir) throws Exception {
+        Path out = outDir.resolve("openapi.yaml");
+        OpenApiGenerator.GenerationResult result = OpenApiGenerator.generate(emptyBackend, out);
+        assertNotNull(result);
+        assertNotNull(result.errors);
+        if (result.success) {
+            assertTrue(Files.exists(out));
+            String yaml = Files.readString(out);
+            assertTrue(yaml.contains("openapi: 3.0.3"));
+            assertTrue(yaml.contains("paths:"));
+            assertTrue(yaml.contains("components:"));
+            assertEquals(0, result.endpointCount);
+        }
+    }
+
+    @Test
+    void testGenerateWithMissingBackend(@TempDir Path base) throws Exception {
+        Path missing = base.resolve("missing-backend");
+        Path out = base.resolve("out.yaml");
+        OpenApiGenerator.GenerationResult result = OpenApiGenerator.generate(missing, out);
+        assertNotNull(result);
+        assertNotNull(result.errors);
     }
 }

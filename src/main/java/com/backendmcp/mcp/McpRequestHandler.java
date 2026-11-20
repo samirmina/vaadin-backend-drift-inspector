@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
@@ -41,13 +42,21 @@ public class McpRequestHandler {
     private final Map<String, ResourceTemplate> resourceTemplates;
     private final Map<String, PromptTemplate> promptTemplates;
 
+    @Autowired
     public McpRequestHandler(List<ToolCallback> toolCallbacks,
                              Map<String, ResourceTemplate> resourceTemplates,
-                             Map<String, PromptTemplate> promptTemplates) {
-        this.objectMapper = new ObjectMapper();
+                             Map<String, PromptTemplate> promptTemplates,
+                             ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
         this.toolCallbacks = toolCallbacks;
         this.resourceTemplates = resourceTemplates;
         this.promptTemplates = promptTemplates;
+    }
+
+    public McpRequestHandler(List<ToolCallback> toolCallbacks,
+                             Map<String, ResourceTemplate> resourceTemplates,
+                             Map<String, PromptTemplate> promptTemplates) {
+        this(toolCallbacks, resourceTemplates, promptTemplates, new ObjectMapper());
     }
 
     /**
@@ -55,7 +64,15 @@ public class McpRequestHandler {
      * or {@code null} for notifications that require no response.
      */
     public String handleRequest(String json) throws Exception {
-        JsonNode request = objectMapper.readTree(json);
+        if (json == null || json.isBlank()) {
+            return objectMapper.writeValueAsString(errorResponse(null, -32700, "Parse error: empty request"));
+        }
+        final JsonNode request;
+        try {
+            request = objectMapper.readTree(json);
+        } catch (Exception e) {
+            return objectMapper.writeValueAsString(errorResponse(null, -32700, "Parse error"));
+        }
         ObjectNode response = handleRequest(request);
         if (response == null) {
             return null;
@@ -64,13 +81,21 @@ public class McpRequestHandler {
     }
 
     private ObjectNode handleRequest(JsonNode request) {
-        if (!request.has("method")) {
-            return errorResponse(null, -32600, "Invalid Request: missing method");
+        if (request == null || request.isNull() || !request.isObject()) {
+            JsonNode idNode = (request != null && request.isObject()) ? request.get("id") : null;
+            return errorResponse(idNode, -32600, "Invalid Request");
+        }
+        JsonNode idNode = request.get("id");
+        if (!request.has("method") || request.get("method") == null || request.get("method").isNull() || !request.get("method").isTextual()) {
+            return errorResponse(idNode, -32600, "Invalid Request: missing method");
         }
 
         String method = request.get("method").asText();
-        JsonNode idNode = request.get("id");
         JsonNode params = request.get("params");
+
+        if ("2.0".equals(method)) {
+            // unlikely typo, treat as method name lookup will fail below; keep normal path
+        }
 
         switch (method) {
             case METHOD_INITIALIZE:
@@ -96,7 +121,7 @@ public class McpRequestHandler {
 
     private ObjectNode handleInitialize(JsonNode idNode) {
         ObjectNode result = objectMapper.createObjectNode();
-        result.put("protocolVersion", "2024-11-05");
+        result.put("protocolVersion", getProtocolVersion());
         ObjectNode capabilities = objectMapper.createObjectNode();
         capabilities.putObject("logging");
         ObjectNode toolsCap = objectMapper.createObjectNode();
@@ -195,7 +220,7 @@ public class McpRequestHandler {
     }
 
     private ObjectNode handleResourcesRead(JsonNode params, JsonNode idNode) {
-        if (params == null || !params.has("uri")) {
+        if (params == null || !params.has("uri") || params.get("uri") == null || params.get("uri").isNull() || !params.get("uri").isTextual()) {
             return errorResponse(idNode, -32602, "Invalid params: missing uri");
         }
         String uri = params.get("uri").asText();
@@ -210,6 +235,8 @@ public class McpRequestHandler {
             ArrayNode contents = objectMapper.createArrayNode();
             ObjectNode contentNode = objectMapper.createObjectNode();
             contentNode.put("type", "text");
+            contentNode.put("uri", uri);
+            contentNode.put("mimeType", "text/plain");
             contentNode.put("text", content);
             contents.add(contentNode);
             result.set("contents", contents);
@@ -242,7 +269,7 @@ public class McpRequestHandler {
     }
 
     private ObjectNode handlePromptsGet(JsonNode params, JsonNode idNode) {
-        if (params == null || !params.has("name")) {
+        if (params == null || !params.has("name") || params.get("name") == null || params.get("name").isNull() || !params.get("name").isTextual()) {
             return errorResponse(idNode, -32602, "Invalid params: missing name");
         }
         String name = params.get("name").asText();
@@ -256,13 +283,14 @@ public class McpRequestHandler {
                 : Map.of();
         String body = substitute(tmpl.bodyTemplate(), args);
         ObjectNode result = objectMapper.createObjectNode();
-        ObjectNode description = objectMapper.createObjectNode();
-        description.put("type", "text");
-        description.put("text", body);
+        result.put("description", tmpl.description());
         ArrayNode messages = objectMapper.createArrayNode();
         ObjectNode message = objectMapper.createObjectNode();
         message.put("role", "user");
-        message.set("content", description);
+        ObjectNode content = objectMapper.createObjectNode();
+        content.put("type", "text");
+        content.put("text", body);
+        message.set("content", content);
         messages.add(message);
         result.set("messages", messages);
         return successResponse(idNode, result);
@@ -325,6 +353,14 @@ public class McpRequestHandler {
                     String.valueOf(entry.getValue()));
         }
         return result;
+    }
+
+    public int getToolCount() {
+        return toolCallbacks == null ? 0 : toolCallbacks.size();
+    }
+
+    public String getProtocolVersion() {
+        return "2024-11-05";
     }
 
     /* --------------------------------------------------------------- */

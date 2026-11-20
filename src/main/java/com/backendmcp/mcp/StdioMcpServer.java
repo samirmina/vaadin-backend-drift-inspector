@@ -1,14 +1,12 @@
 package com.backendmcp.mcp;
 
-import org.springframework.ai.tool.ToolCallback;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Stdio JSON-RPC MCP server entry point.
@@ -24,14 +22,13 @@ import java.util.Map;
  */
 @Component
 @Order(1)
+@ConditionalOnProperty(name = "mcp.stdio.enabled", havingValue = "true", matchIfMissing = true)
 public class StdioMcpServer implements CommandLineRunner {
 
     private final McpRequestHandler handler;
 
-    public StdioMcpServer(List<ToolCallback> toolCallbacks,
-                          Map<String, com.backendmcp.mcp.resources.ResourcesConfig.ResourceTemplate> resourceTemplates,
-                          Map<String, com.backendmcp.mcp.prompts.PromptsConfig.PromptTemplate> promptTemplates) {
-        this.handler = new McpRequestHandler(toolCallbacks, resourceTemplates, promptTemplates);
+    public StdioMcpServer(McpRequestHandler handler) {
+        this.handler = handler;
     }
 
     @Override

@@ -197,7 +197,7 @@ public final class VaadinLayoutSystemGenerator {
                             .set("background", "transparent")
                             .set("border", "none")
                             .set("text-align", "left")
-                            .set("width", "100%")
+                            .set("width", "100%%")
                             .set("padding", "var(--app-space-1) var(--app-space-2)")
                             .set("color", "var(--app-on-surface-variant)")
                             .set("font-size", "var(--app-body-size)");

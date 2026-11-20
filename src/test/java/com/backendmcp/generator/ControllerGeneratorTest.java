@@ -14,9 +14,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class ControllerGeneratorTest {
 
     @Test
-    void testGeneratorHasPrivateConstructor() {
-        java.lang.reflect.Constructor<?> ctor = ControllerGenerator.class.getDeclaredConstructors()[0];
+    void testGeneratorHasPrivateConstructor() throws Exception {
+        java.lang.reflect.Constructor<?> ctor = ControllerGenerator.class.getDeclaredConstructor();
         assertTrue(Modifier.isPrivate(ctor.getModifiers()));
+        ctor.setAccessible(true);
+        assertNotNull(ctor.newInstance());
     }
 
     @Test
@@ -25,7 +27,6 @@ class ControllerGeneratorTest {
 
         assertTrue(result.success);
         assertTrue(result.errors.isEmpty());
-        // Either generated files or skipped views should be present
         assertTrue(!result.generatedFiles.isEmpty() || !result.skippedViews.isEmpty());
     }
 
@@ -49,5 +50,65 @@ class ControllerGeneratorTest {
         ControllerGenerator.GenerationResult result = ControllerGenerator.generate(backendRoot, vaadinRoot, outputDir);
         assertTrue(result.success);
         assertTrue(result.errors.isEmpty());
+        if (!result.generatedFiles.isEmpty()) {
+            Path first = Path.of(result.generatedFiles.get(0));
+            assertTrue(Files.exists(first));
+            String content = Files.readString(first);
+            assertTrue(content.contains("@RestController"));
+            assertTrue(content.contains("package com.backendmcp.controller.generated"));
+        }
+    }
+
+    @Test
+    void testGenerateWithNullOutputDir_printsAndReports(@TempDir Path backendRoot, @TempDir Path vaadinRoot) {
+        // using null outputDir should not throw and should still generate in-memory paths
+        ControllerGenerator.GenerationResult result = ControllerGenerator.generate(backendRoot, vaadinRoot, null);
+        assertNotNull(result);
+        assertNotNull(result.generatedFiles);
+        assertNotNull(result.errors);
+        assertNotNull(result.skippedViews);
+    }
+
+    @Test
+    void testGenerateWithMissingRoots_handlesGracefully(@TempDir Path base) {
+        Path missingBack = base.resolve("no-backend");
+        Path missingVaadin = base.resolve("no-vaadin");
+        Path out = base.resolve("out");
+        ControllerGenerator.GenerationResult result = ControllerGenerator.generate(missingBack, missingVaadin, out);
+        assertNotNull(result);
+        assertNotNull(result.errors);
+        // either success with skips or handled failure; must not throw
+    }
+
+    @Test
+    void testGenerateWhenAllViewsHaveEndpoints_reportsSkipped(@TempDir Path root) throws Exception {
+        Path backendRoot = root.resolve("backend/src/main/java");
+        Path vaadinRoot = root.resolve("vaadin/src/main/java");
+        Files.createDirectories(backendRoot.resolve("com/example/api"));
+        Files.createDirectories(vaadinRoot.resolve("com/example/ui"));
+
+        Files.writeString(backendRoot.resolve("com/example/api/UserController.java"), """
+                package com.example.api;
+                import org.springframework.web.bind.annotation.*;
+                @RestController
+                public class UserController {
+                    @GetMapping("/user-form")
+                    public String get(){ return ""; }
+                }
+                """);
+        Files.writeString(vaadinRoot.resolve("com/example/ui/UserFormView.java"), """
+                package com.example.ui;
+                import com.vaadin.flow.router.Route;
+                @Route("user-form")
+                public class UserFormView {}
+                """);
+
+        Path out = root.resolve("out");
+        ControllerGenerator.GenerationResult result = ControllerGenerator.generate(backendRoot, vaadinRoot, out);
+        assertNotNull(result);
+        assertTrue(result.success);
+        assertTrue(result.errors.isEmpty());
+        assertTrue(result.generatedFiles.isEmpty());
+        assertFalse(result.skippedViews.isEmpty());
     }
 }

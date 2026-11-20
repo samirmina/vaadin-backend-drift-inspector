@@ -1,7 +1,6 @@
 package com.backendmcp.mcp.http;
 
 import com.backendmcp.mcp.McpRequestHandler;
-import org.springframework.ai.tool.ToolCallback;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,7 +12,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -32,10 +30,8 @@ public class McpHttpController {
     private final McpRequestHandler handler;
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
-    public McpHttpController(List<ToolCallback> toolCallbacks,
-                             Map<String, com.backendmcp.mcp.resources.ResourcesConfig.ResourceTemplate> resourceTemplates,
-                             Map<String, com.backendmcp.mcp.prompts.PromptsConfig.PromptTemplate> promptTemplates) {
-        this.handler = new McpRequestHandler(toolCallbacks, resourceTemplates, promptTemplates);
+    public McpHttpController(McpRequestHandler handler) {
+        this.handler = handler;
     }
 
     /**

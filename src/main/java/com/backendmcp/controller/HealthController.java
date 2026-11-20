@@ -1,7 +1,6 @@
 package com.backendmcp.controller;
 
 import com.backendmcp.mcp.McpRequestHandler;
-import org.springframework.ai.tool.ToolCallback;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,10 +25,8 @@ public class HealthController {
     private final McpRequestHandler handler;
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
-    public HealthController(List<ToolCallback> toolCallbacks,
-                            Map<String, com.backendmcp.mcp.resources.ResourcesConfig.ResourceTemplate> resourceTemplates,
-                            Map<String, com.backendmcp.mcp.prompts.PromptsConfig.PromptTemplate> promptTemplates) {
-        this.handler = new McpRequestHandler(toolCallbacks, resourceTemplates, promptTemplates);
+    public HealthController(McpRequestHandler handler) {
+        this.handler = handler;
     }
 
     /**
@@ -51,8 +48,8 @@ public class HealthController {
     public ResponseEntity<Map<String, Object>> readiness() {
         return ResponseEntity.ok(Map.of(
             "status", "READY",
-            "tools", 26,
-            "mcpVersion", "2025-06-18"
+            "tools", handler.getToolCount(),
+            "mcpVersion", handler.getProtocolVersion()
         ));
     }
 

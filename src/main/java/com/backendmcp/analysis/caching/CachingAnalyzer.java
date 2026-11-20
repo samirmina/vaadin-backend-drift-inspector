@@ -54,7 +54,11 @@ public class CachingAnalyzer {
         try {
             Files.walk(backendRoot)
                 .filter(Files::isRegularFile)
-                .filter(p -> p.toString().endsWith(".java"))
+                .filter(p -> {
+                    String name = p.toString();
+                    return name.endsWith(".java") || name.endsWith(".properties")
+                        || name.endsWith(".yml") || name.endsWith(".yaml");
+                })
                 .forEach(file -> {
                     try {
                         List<String> lines = Files.readAllLines(file);
@@ -187,7 +191,7 @@ public class CachingAnalyzer {
 
     private static boolean hasCacheTTLConfig(Path backendRoot) {
         try {
-            Files.walk(backendRoot)
+            return Files.walk(backendRoot)
                 .filter(Files::isRegularFile)
                 .filter(p -> {
                     String name = p.getFileName().toString();
@@ -195,23 +199,20 @@ public class CachingAnalyzer {
                         name.equals("application.yml") ||
                         name.equals("application.yaml");
                 })
-                .forEach(file -> {
+                .anyMatch(file -> {
                     try {
                         String content = Files.readString(file);
-                        if (content.contains("ttl") ||
+                        return content.contains("ttl") ||
                             content.contains("expiration") ||
                             content.contains("expire") ||
-                            content.contains("cache-ttl")) {
-                            // Found TTL config
-                        }
+                            content.contains("cache-ttl");
                     } catch (IOException e) {
-                        // Skip
+                        return false;
                     }
                 });
         } catch (IOException e) {
-            // Ignore
+            return false;
         }
-        return false; // Conservative: assume no TTL config found via static scan
     }
 
     public static class CachingFinding {

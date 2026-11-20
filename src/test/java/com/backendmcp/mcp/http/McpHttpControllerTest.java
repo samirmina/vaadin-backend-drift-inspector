@@ -1,11 +1,7 @@
 package com.backendmcp.mcp.http;
 
 import com.backendmcp.mcp.McpRequestHandler;
-import com.backendmcp.mcp.prompts.PromptsConfig;
-import com.backendmcp.mcp.resources.ResourcesConfig;
 import org.junit.jupiter.api.Test;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,97 +13,72 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class McpHttpControllerTest {
 
+    private McpHttpController controller() {
+        return new McpHttpController(new McpRequestHandler(List.of(), Map.of(), Map.of()));
+    }
+
     @Test
     void testControllerConstruction() {
-        McpHttpController controller = new McpHttpController(
-                List.of(), Map.of(), Map.of()
-        );
-        assertNotNull(controller);
+        assertNotNull(controller());
     }
 
     @Test
     void testHandleValidInitialize() throws Exception {
-        McpHttpController controller = new McpHttpController(
-                List.of(), Map.of(), Map.of()
-        );
-
         String json = """
                 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}
                 """;
-        ResponseEntity<Object> response = controller.handle(json);
-
-        assertNotNull(response);
-        assertEquals(200, response.getStatusCodeValue());
+        ResponseEntity<Object> response = controller().handle(json);
+        assertEquals(200, response.getStatusCode().value());
         assertTrue(response.getBody().toString().contains("protocolVersion"));
     }
 
     @Test
     void testHandleReturnsNoContentForNotification() throws Exception {
-        McpHttpController controller = new McpHttpController(
-                List.of(), Map.of(), Map.of()
-        );
-
         String json = """
                 {"jsonrpc":"2.0","method":"notifications/initialized"}
                 """;
-        ResponseEntity<Object> response = controller.handle(json);
-
-        assertNotNull(response);
-        assertEquals(204, response.getStatusCodeValue());
+        ResponseEntity<Object> response = controller().handle(json);
+        assertEquals(204, response.getStatusCode().value());
     }
 
     @Test
     void testHandleUnknownMethod() throws Exception {
-        McpHttpController controller = new McpHttpController(
-                List.of(), Map.of(), Map.of()
-        );
-
         String json = """
                 {"jsonrpc":"2.0","id":2,"method":"unknown/method","params":{}}
                 """;
-        ResponseEntity<Object> response = controller.handle(json);
-
-        assertNotNull(response);
-        assertEquals(200, response.getStatusCodeValue());
+        ResponseEntity<Object> response = controller().handle(json);
+        assertEquals(200, response.getStatusCode().value());
         assertTrue(response.getBody().toString().contains("error"));
     }
 
     @Test
-    void testSseEndpointReturnsEmitter() {
-        McpHttpController controller = new McpHttpController(
-                List.of(), Map.of(), Map.of()
-        );
+    void testHandleMissingMethodReturnsInvalidRequest() throws Exception {
+        ResponseEntity<Object> response = controller().handle("{\"jsonrpc\":\"2.0\",\"id\":9}");
+        assertEquals(200, response.getStatusCode().value());
+        String body = String.valueOf(response.getBody());
+        assertTrue(body.contains("-32600") || body.contains("Invalid Request"), body);
+    }
 
-        Object emitter = controller.sse();
-        assertNotNull(emitter);
+    @Test
+    void testSseEndpointReturnsEmitter() {
+        assertNotNull(controller().sse());
     }
 
     @Test
     void testBroadcastDoesNotThrowOnEmpty() {
-        McpHttpController controller = new McpHttpController(
-                List.of(), Map.of(), Map.of()
-        );
-
-        // broadcast is package-private, accessible via same package
-        controller.broadcast("test", "data");
-        // Should not throw
+        controller().broadcast("test", "data");
     }
 
     @Test
     void testControllerHasRestControllerAnnotation() {
-        McpHttpController controller = new McpHttpController(
-                List.of(), Map.of(), Map.of()
-        );
-        RestController annotation = McpHttpController.class.getAnnotation(RestController.class);
-        assertNotNull(annotation);
+        assertNotNull(McpHttpController.class.getAnnotation(RestController.class));
     }
 
     @Test
     void testRequestMappingAnnotation() {
         RequestMapping annotation = McpHttpController.class.getAnnotation(RequestMapping.class);
         assertNotNull(annotation);
-        String[] paths = annotation.value();
-        assertEquals(1, paths.length);
-        assertEquals("/mcp", paths[0]);
+        assertEquals(1, annotation.value().length);
+        assertEquals("/mcp", annotation.value()[0]);
     }
 }

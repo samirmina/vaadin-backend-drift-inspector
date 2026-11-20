@@ -92,3 +92,9 @@ jobs:
   # Reintroduce analysis/report jobs after implementing a CLI contract or MCP-driven
   # automation equivalent. Specmatic/docker/exec-based compliance jobs also require
   # environment-specific setup and verified plugin goals; add back when aligned.
+  #
+  # Phase A (Option A): former Vaadin UI/Playwright route tests
+  # (VaadinViewPlaywrightTest, PLAYWRIGHT_TESTS-gated) were replaced by deterministic
+  # HTTP/MCP contract tests aligned to this analysis server
+  # (McpAnalysisServerHttpContractTest + controller tests), so no browser/UI job is
+  # required for the default CI path.

@@ -1,9 +1,9 @@
 package com.backendmcp.mcp;
 
+import org.springframework.ai.mcp.server.autoconfigure.McpServerAutoConfiguration;
 import org.springframework.boot.Banner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.ai.mcp.server.autoconfigure.McpServerAutoConfiguration;
 
 /**
  * Entry point for the Vaadin Backend Drift Inspector MCP server.
@@ -22,7 +22,10 @@ import org.springframework.ai.mcp.server.autoconfigure.McpServerAutoConfiguratio
  * persistence needs; they are not activated at runtime since this server runs
  * exclusively over stdio transport.
  */
-@SpringBootApplication(exclude = {McpServerAutoConfiguration.class})
+@SpringBootApplication(
+        scanBasePackages = "com.backendmcp",
+        exclude = {McpServerAutoConfiguration.class}
+)
 public class McpServerApplication {
 
     public static void main(String[] args) {

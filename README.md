@@ -61,7 +61,7 @@ Configure an MCP client (e.g. Kilo / Claude Desktop style stdio config):
 ./mvnw -B -DskipTests package
 ```
 
-Latest verified local run in this workspace (2026-11-19): **1711 tests, 0 failures, 0 errors, 6 skipped** (`BUILD SUCCESS`, `mvn -B test`). Use CI/environment-specific JaCoCo/OWASP/PITest outputs for authoritative coverage/security metrics.
+Latest verified local run in this workspace (2026-11-19): **1717 tests, 0 failures, 0 errors, 0 skipped** (`BUILD SUCCESS`, `mvn -B -ntp test`). Phase A (Option A) replaced the 6 skipped legacy `VaadinViewPlaywrightTest` browser/UI cases with deterministic HTTP/MCP contract tests aligned to the analysis server (`McpAnalysisServerHttpContractTest`: `/health`, `/health/ready`, `/mcp` JSON-RPC initialize/tools-list/notifications, `/drift` contract, SSE) without browser/UI/external app prerequisites. Phase B aligned `/health/ready` metadata to report dynamic registered tool count and MCP protocol `2024-11-05` from the handler; Docker test assets were re-scoped to HTTP/MCP contract smoke. JaCoCo report generated in this run; `jacoco:check@verify-coverage` still reports pre-existing package coverage-gate violations (see `CHANGELOG.md`).
 
 ## Kilo Startup Verification (smoke test)
 
