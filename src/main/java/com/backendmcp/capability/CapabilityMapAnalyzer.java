@@ -11,11 +11,14 @@ import com.backendmcp.vaadin.VaadinAnalyzer;
 import com.backendmcp.vaadin.VaadinModel;
 import com.backendmcp.vaadin.VaadinView;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
 
 public class CapabilityMapAnalyzer {
+    private static final Logger log = LoggerFactory.getLogger(CapabilityMapAnalyzer.class);
 
     private final BackendAnalyzer backendAnalyzer;
     private final VaadinAnalyzer vaadinAnalyzer;
@@ -245,8 +248,8 @@ public class CapabilityMapAnalyzer {
     }
 
     public void generateDrawioDiagram(CapabilityMapReport report) {
-        System.out.println("=== C4 Mermaid for drawio_mcp ===");
-        System.out.println(toC4Mermaid(report));
+        log.info("{}", "=== C4 Mermaid for drawio_mcp ===");
+        log.info("{}", toC4Mermaid(report));
     }
 
     /**

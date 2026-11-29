@@ -49,7 +49,7 @@ public class GeneratorToolsConfig {
                                                 "errors", result.errors
                                         ));
                     } catch (Exception e) {
-                        return "{\"error\": \"" + e.getMessage() + "\"}";
+                        return McpToolsConfig.errorJson("TOOL_EXECUTION_ERROR", e.getMessage());
                     }
                 });
     }
@@ -83,7 +83,7 @@ public class GeneratorToolsConfig {
                                                 "errors", result.errors
                                         ));
                     } catch (Exception e) {
-                        return "{\"error\": \"" + e.getMessage() + "\"}";
+                        return McpToolsConfig.errorJson("TOOL_EXECUTION_ERROR", e.getMessage());
                     }
                 });
     }
@@ -118,7 +118,7 @@ public class GeneratorToolsConfig {
                                                 "errors", result.errors
                                         ));
                     } catch (Exception e) {
-                        return "{\"error\": \"" + e.getMessage() + "\"}";
+                        return McpToolsConfig.errorJson("TOOL_EXECUTION_ERROR", e.getMessage());
                     }
                 });
     }

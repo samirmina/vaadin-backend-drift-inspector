@@ -60,7 +60,7 @@ public class PerformanceToolsConfig {
                         return new com.fasterxml.jackson.databind.ObjectMapper()
                                 .writerWithDefaultPrettyPrinter().writeValueAsString(result.toMap());
                     } catch (Exception e) {
-                        return "{\"error\": \"" + e.getMessage() + "\"}";
+                        return McpToolsConfig.errorJson("TOOL_EXECUTION_ERROR", e.getMessage());
                     }
                 },
                 McpToolsConfig::coverageGateFromArgs);

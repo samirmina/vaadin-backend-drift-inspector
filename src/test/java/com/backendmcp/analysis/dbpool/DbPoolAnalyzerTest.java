@@ -118,4 +118,109 @@ class DbPoolAnalyzerTest {
         assertFalse(r.hasHigh());
         assertNotNull(r.toSummary());
     }
+
+    @Test
+    void analyzeNoFilesNoFindings(@TempDir Path root) throws Exception {
+        Files.createDirectories(root.resolve("src/main/java/com/example"));
+        Files.writeString(root.resolve("src/main/java/com/example/Plain.java"), "package com.example; class Plain {}");
+        Files.writeString(root.resolve("notes.txt"), "ignore");
+        Files.createDirectories(root.resolve("dir.java"));
+        DbPoolAnalyzer analyzer = new DbPoolAnalyzer();
+        DbPoolAnalyzer.DbPoolAnalysisResult r = analyzer.analyze(root);
+        assertFalse(r.hasHikariConfig());
+        assertFalse(r.hasDatasourceConfig());
+        assertEquals(0, r.datasourceConfigFileCount());
+        assertEquals(0, r.hikariConfigClassCount());
+        assertTrue(r.findings().isEmpty());
+    }
+
+    @Test
+    void analyzeHikariDepWithoutDatasourceConfig(@TempDir Path root) throws Exception {
+        Files.writeString(root.resolve("pom.xml"), "<project><dependencies><dependency>com.zaxxer:HikariCP</dependency></dependencies></project>");
+        DbPoolAnalyzer analyzer = new DbPoolAnalyzer();
+        DbPoolAnalyzer.DbPoolAnalysisResult r = analyzer.analyze(root);
+        assertTrue(r.hasHikariConfig());
+        assertFalse(r.hasDatasourceConfig());
+        assertTrue(r.findings().stream().anyMatch(f -> "MISSING_DATASOURCE_CONFIG".equals(f.ruleId()) && "High".equals(f.severity())));
+        assertTrue(r.findings().stream().noneMatch(f -> "MISSING_MAX_POOL_SIZE".equals(f.ruleId())));
+        assertTrue(r.findings().stream().noneMatch(f -> "MISSING_CONNECTION_TIMEOUT".equals(f.ruleId())));
+        assertTrue(r.findings().stream().noneMatch(f -> "MISSING_LEAK_DETECTION".equals(f.ruleId())));
+        assertTrue(r.findings().stream().noneMatch(f -> "MISSING_VALIDATION_QUERY".equals(f.ruleId())));
+        assertTrue(r.findings().stream().noneMatch(f -> "MISSING_IDLE_TIMEOUT".equals(f.ruleId())));
+    }
+
+    @Test
+    void analyzeDatasourceConfigMissingAllPoolOptions(@TempDir Path root) throws Exception {
+        Path res = root.resolve("src/main/resources");
+        Files.createDirectories(res);
+        Files.writeString(res.resolve("application.properties"), "spring.datasource.url=jdbc:h2:mem:test\n");
+        DbPoolAnalyzer analyzer = new DbPoolAnalyzer();
+        DbPoolAnalyzer.DbPoolAnalysisResult r = analyzer.analyze(root);
+        assertFalse(r.hasHikariConfig());
+        assertTrue(r.hasDatasourceConfig());
+        assertTrue(r.findings().stream().anyMatch(f -> "MISSING_MAX_POOL_SIZE".equals(f.ruleId()) && "Medium".equals(f.severity())));
+        assertTrue(r.findings().stream().anyMatch(f -> "MISSING_CONNECTION_TIMEOUT".equals(f.ruleId()) && "Medium".equals(f.severity())));
+        assertTrue(r.findings().stream().anyMatch(f -> "MISSING_LEAK_DETECTION".equals(f.ruleId()) && "Low".equals(f.severity())));
+        assertTrue(r.findings().stream().anyMatch(f -> "MISSING_VALIDATION_QUERY".equals(f.ruleId()) && "Low".equals(f.severity())));
+        assertTrue(r.findings().stream().anyMatch(f -> "MISSING_IDLE_TIMEOUT".equals(f.ruleId()) && "Low".equals(f.severity())));
+        assertTrue(r.findings().stream().noneMatch(f -> "MISSING_DATASOURCE_CONFIG".equals(f.ruleId())));
+    }
+
+    @Test
+    void nonConfigJavaFilesAreIgnored(@TempDir Path root) throws Exception {
+        Files.writeString(root.resolve("application.properties"), "spring.datasource.url=jdbc:h2:mem:x\nspring.datasource.hikari.maximum-pool-size=5\n");
+        Path src = root.resolve("src");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("README.txt"), "hikari");
+        DbPoolAnalyzer.DbPoolAnalysisResult r = new DbPoolAnalyzer().analyze(root);
+        assertFalse(r.findings().stream().anyMatch(f -> f.filePath().endsWith("README.txt")));
+    }
+
+    @Test
+    void datasourceWithoutPoolSettingsReportsMissing(@TempDir Path root) throws Exception {
+        Files.writeString(root.resolve("application.properties"), "spring.datasource.url=jdbc:h2:mem:x\n");
+        DbPoolAnalyzer.DbPoolAnalysisResult r = new DbPoolAnalyzer().analyze(root);
+        assertTrue(r.hasDatasourceConfig());
+        assertFalse(r.hasMaxPoolSize());
+        assertTrue(r.findings().stream().anyMatch(f -> "MISSING_MAX_POOL_SIZE".equals(f.ruleId())));
+    }
+
+    @Test
+    void findingAndResultAccessors() {
+        DbPoolAnalyzer.DbPoolFinding f = new DbPoolAnalyzer.DbPoolFinding("R","High","fp","d","rec");
+        assertEquals("R", f.ruleId());
+        assertEquals("High", f.severity());
+        assertEquals("fp", f.filePath());
+        assertEquals("d", f.description());
+        assertEquals("rec", f.recommendation());
+        DbPoolAnalyzer.DbPoolFinding crit = new DbPoolAnalyzer.DbPoolFinding("C","Critical","fp","d","rec");
+        DbPoolAnalyzer.DbPoolFinding med = new DbPoolAnalyzer.DbPoolFinding("M","Medium","fp","d","rec");
+        DbPoolAnalyzer.DbPoolFinding low = new DbPoolAnalyzer.DbPoolFinding("L","Low","fp","d","rec");
+        DbPoolAnalyzer.DbPoolAnalysisResult r = new DbPoolAnalyzer.DbPoolAnalysisResult(
+                java.util.List.of(f, crit, med, low), 1,2,true,true,true,true,true,true,true);
+        assertEquals(4, r.totalFindings());
+        assertEquals(1, r.criticalCount());
+        assertEquals(1, r.highCount());
+        assertEquals(1, r.mediumCount());
+        assertEquals(1, r.lowCount());
+        assertEquals(1, r.datasourceConfigFileCount());
+        assertEquals(2, r.hikariConfigClassCount());
+        assertTrue(r.hasHikariConfig());
+        assertTrue(r.hasDatasourceConfig());
+        assertTrue(r.hasMaxPoolSize());
+        assertTrue(r.hasConnectionTimeout());
+        assertTrue(r.hasLeakDetection());
+        assertTrue(r.hasValidationQuery());
+        assertTrue(r.hasIdleTimeout());
+        assertTrue(r.hasCritical());
+        assertTrue(r.hasHigh());
+        String s = r.toSummary();
+        assertTrue(s.contains("  Critical: 1"));
+        assertTrue(s.contains("  Medium: 1"));
+        assertTrue(s.contains("  Low: 1"));
+        DbPoolAnalyzer.DbPoolAnalysisResult empty = new DbPoolAnalyzer.DbPoolAnalysisResult(
+                java.util.List.of(), 0,0,false,false,false,false,false,false,false);
+        assertFalse(empty.hasCritical());
+        assertFalse(empty.hasHigh());
+    }
 }

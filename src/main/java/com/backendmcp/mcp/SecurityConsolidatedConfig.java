@@ -124,14 +124,7 @@ public class SecurityConsolidatedConfig {
                 McpToolsConfig::coverageGateFromArgs);
     }
     
-    private String toJson(Object obj) {
-        try {
-            return new com.fasterxml.jackson.databind.ObjectMapper()
-                    .writerWithDefaultPrettyPrinter().writeValueAsString(obj);
-        } catch (Exception e) {
-            return "{\"error\": \"" + e.getMessage() + "\"}";
-        }
-    }
+    private String toJson(Object obj) { return McpToolsConfig.serialize(obj); }
 
     public static final String SECURITY_SCHEMA = """
         {

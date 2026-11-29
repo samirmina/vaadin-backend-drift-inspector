@@ -79,14 +79,7 @@ public class DataFlowToolsConfig {
                 McpToolsConfig::coverageGateFromArgs);
     }
     
-    private String toJson(Object obj) {
-        try {
-            return new com.fasterxml.jackson.databind.ObjectMapper()
-                    .writerWithDefaultPrettyPrinter().writeValueAsString(obj);
-        } catch (Exception e) {
-            return "{\"error\": \"" + e.getMessage() + "\"}";
-        }
-    }
+    private String toJson(Object obj) { return McpToolsConfig.serialize(obj); }
 
     private static String dataflowSummary(DataFlowReport report) {
         StringBuilder sb = new StringBuilder();

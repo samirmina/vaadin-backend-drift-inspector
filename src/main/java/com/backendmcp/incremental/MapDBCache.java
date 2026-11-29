@@ -1,5 +1,8 @@
 package com.backendmcp.incremental;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import org.mapdb.DB;
 import org.mapdb.DBMaker;
 import org.mapdb.Serializer;
@@ -10,13 +13,16 @@ import java.util.concurrent.ConcurrentMap;
 
 public class MapDBCache implements AutoCloseable {
 
+    private static final Logger log = LoggerFactory.getLogger(MapDBCache.class);
+
     private final DB db;
     private final ConcurrentMap<String, FileCacheEntry> cache;
     private final boolean corrupted;
 
     public MapDBCache(Path cacheDir) {
-        File dbFile = cacheDir.resolve("incremental-cache.db").toFile();
-        cacheDir.toFile().mkdirs();
+        Path resolvedCacheDir = resolveCacheDir(cacheDir);
+        File dbFile = resolvedCacheDir.resolve("incremental-cache.db").toFile();
+        resolvedCacheDir.toFile().mkdirs();
 
         this.corrupted = false;
         DB database = null;
@@ -41,8 +47,39 @@ public class MapDBCache implements AutoCloseable {
         this.cache = map;
     }
 
+    private static Path resolveCacheDir(Path cacheDir) {
+        String override = System.getProperty("backendmcp.incrementalCacheDir");
+        if (override == null || override.isBlank()) {
+            override = System.getProperty("backendmcp.cacheDir");
+        }
+        if (override == null || override.isBlank()) {
+            override = System.getenv("BACKENDMCP_INCREMENTAL_CACHE_DIR");
+        }
+        if (override == null || override.isBlank()) {
+            override = System.getenv("BACKENDMCP_CACHE_DIR");
+        }
+        if (override == null || override.isBlank()) {
+            return cacheDir;
+        }
+        Path normalized = cacheDir.toAbsolutePath().normalize();
+        Path cwd = java.nio.file.Paths.get("").toAbsolutePath().normalize();
+        boolean underCwd = normalized.startsWith(cwd);
+        boolean defaultCache = normalized.toString().contains(java.io.File.separator + ".drift-cache")
+                || normalized.toString().endsWith(".drift-cache");
+        if (!underCwd || !defaultCache) {
+            return cacheDir;
+        }
+        String safeDefault = normalized.toString()
+                .replace(':', '_')
+                .replace('\\', '_')
+                .replace('/', '_');
+        long pid = ProcessHandle.current().pid();
+        String unique = java.util.UUID.randomUUID().toString();
+        return Path.of(override).resolve("pid-" + pid).resolve(unique).resolve(safeDefault);
+    }
+
     protected void handleConstructorException(Throwable e, DB database) {
-        System.err.println("MapDB database corrupted, will use fallback: " + e.getMessage());
+        log.warn("MapDB database corrupted, will use fallback: {}", e.getMessage());
         if (database != null) {
             try { database.close(); } catch (Exception ignored) {
                 handleCloseException(ignored);
@@ -93,7 +130,7 @@ public class MapDBCache implements AutoCloseable {
     }
 
     protected void handleCommitException(Throwable e) {
-        System.err.println("MapDB commit failed: " + e.getMessage());
+        log.warn("MapDB commit failed: {}", e.getMessage());
     }
 
     public void rollback() {
@@ -106,7 +143,7 @@ public class MapDBCache implements AutoCloseable {
     }
 
     protected void handleRollbackException(Throwable e) {
-        System.err.println("MapDB rollback failed: " + e.getMessage());
+        log.warn("MapDB rollback failed: {}", e.getMessage());
     }
 
     @Override

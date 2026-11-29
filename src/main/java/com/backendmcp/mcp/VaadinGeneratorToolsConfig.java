@@ -188,7 +188,7 @@ public class VaadinGeneratorToolsConfig {
             return new com.fasterxml.jackson.databind.ObjectMapper()
                     .writerWithDefaultPrettyPrinter().writeValueAsString(result);
         } catch (Exception e) {
-            return "{\"error\": \"" + e.getMessage() + "\"}";
+            return McpToolsConfig.errorJson("TOOL_EXECUTION_ERROR", e.getMessage());
         }
     }
 }

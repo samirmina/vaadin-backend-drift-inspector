@@ -39,17 +39,26 @@ public class McpHttpController {
      * Content-Type: application/json
      * Accept: application/json, text/event-stream
      */
-    @Transactional
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE,
                  produces = {MediaType.APPLICATION_JSON_VALUE, MediaType.TEXT_EVENT_STREAM_VALUE})
-    public ResponseEntity<Object> handle(@RequestBody String json) throws Exception {
+    public ResponseEntity<Object> handle(@RequestBody(required = false) String json,
+                                         @org.springframework.web.bind.annotation.RequestHeader(value = "MCP-Session-Id", required = false) String sessionId) throws Exception {
+        if (json == null || json.isBlank()) {
+            return ResponseEntity.badRequest().contentType(MediaType.APPLICATION_JSON).body(parseError("Empty request body"));
+        }
         String response = handler.handleRequest(json);
         if (response == null) {
-            return ResponseEntity.noContent().build();
+            ResponseEntity.HeadersBuilder<?> nb = ResponseEntity.noContent();
+            if (sessionId != null && !sessionId.isBlank()) nb.header("MCP-Session-Id", sessionId);
+            return nb.build();
         }
-        return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(response);
+        ResponseEntity.BodyBuilder b = ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON);
+        if (sessionId != null && !sessionId.isBlank()) b.header("MCP-Session-Id", sessionId);
+        return b.body(response);
+    }
+
+    private String parseError(String message) {
+        return "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32700,\"message\":\"" + message + "\"},\"id\":null}";
     }
 
     /**

@@ -136,14 +136,7 @@ public class GeneratorConsolidatedConfig {
                 McpToolsConfig::coverageGateFromArgs);
     }
 
-    private String toJson(Map<String, Object> map) {
-        try {
-            return new com.fasterxml.jackson.databind.ObjectMapper()
-                    .writerWithDefaultPrettyPrinter().writeValueAsString(map);
-        } catch (Exception e) {
-            return "{\"error\": \"" + e.getMessage() + "\"}";
-        }
-    }
+    private String toJson(Map<String, Object> map) { return McpToolsConfig.serialize(map); }
 
     public static final String GENERATE_ARTIFACT_SCHEMA = """
         {

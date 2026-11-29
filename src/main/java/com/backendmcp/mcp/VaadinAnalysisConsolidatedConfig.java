@@ -186,14 +186,7 @@ public class VaadinAnalysisConsolidatedConfig {
         );
     }
 
-    private String toJson(Object obj) {
-        try {
-            return new com.fasterxml.jackson.databind.ObjectMapper()
-                    .writerWithDefaultPrettyPrinter().writeValueAsString(obj);
-        } catch (Exception e) {
-            return "{\"error\": \"" + e.getMessage() + "\"}";
-        }
-    }
+    private String toJson(Object obj) { return McpToolsConfig.serialize(obj); }
 
     private static String vaadinSummary(com.backendmcp.vaadin.VaadinModel model) {
         StringBuilder sb = new StringBuilder();

@@ -94,7 +94,6 @@ class EntityGeneratorTest {
                     private Binder<PersonDto> binder = new Binder<>(PersonDto.class);
                 }
                 """);
-        // provide referenced bean type in same tree (not required for binder beanType string but harmless)
         Files.writeString(src.resolve("PersonDto.java"), """
                 package com.example.ui;
                 public class PersonDto { private String name; public String getName(){return name;} public void setName(String n){this.name=n;} }
@@ -102,17 +101,22 @@ class EntityGeneratorTest {
 
         Path out = root.resolve("out");
         EntityGenerator.GenerationResult result = EntityGenerator.generate(vaadinRoot, out);
-        assertNotNull(result);
-        assertNotNull(result.generatedFiles);
-        assertNotNull(result.errors);
-        if (result.success && !result.generatedFiles.isEmpty()) {
-            boolean hasEntity = result.generatedFiles.stream().anyMatch(f -> f.contains("entity") && f.endsWith(".java"));
-            boolean hasRepo = result.generatedFiles.stream().anyMatch(f -> f.contains("repository") && f.endsWith(".java"));
-            assertTrue(hasEntity || hasRepo || !result.generatedFiles.isEmpty());
-            for (String f : result.generatedFiles) {
-                assertTrue(Files.exists(Path.of(f)));
-            }
-        }
+        assertTrue(result.success, String.valueOf(result.errors));
+        assertTrue(result.errors.isEmpty());
+        assertFalse(result.generatedFiles.isEmpty());
+        Path entity = result.generatedFiles.stream().map(Path::of).filter(p -> p.toString().contains("entity") && p.toString().endsWith("PersonDto.java")).findFirst().orElseThrow();
+        Path repo = result.generatedFiles.stream().map(Path::of).filter(p -> p.toString().contains("repository") && p.toString().endsWith("PersonDtoRepository.java")).findFirst().orElseThrow();
+        String entitySrc = Files.readString(entity);
+        assertTrue(entitySrc.contains("package com.backendmcp.model.entity;"));
+        assertTrue(entitySrc.contains("@Entity"));
+        assertTrue(entitySrc.contains("@Table(name = \"person_dto\")") || entitySrc.contains("@Table"));
+        assertTrue(entitySrc.contains("class PersonDto"));
+        assertTrue(entitySrc.contains("private UUID id;"));
+        assertTrue(entitySrc.contains("getId()"));
+        assertTrue(entitySrc.contains("setId(UUID id)"));
+        String repoSrc = Files.readString(repo);
+        assertTrue(repoSrc.contains("interface PersonDtoRepository extends JpaRepository<PersonDto, UUID>"));
+        assertTrue(repoSrc.contains("@Repository"));
     }
 
     @Test

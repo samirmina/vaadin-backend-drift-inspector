@@ -264,13 +264,7 @@ public class SpringToolsConfig {
         return new LinkedHashMap<>(grouped);
     }
 
-    private String toJson(Object obj) {
-        try {
-            return MAPPER.writeValueAsString(obj);
-        } catch (Exception e) {
-            return "{\"error\": \"" + e.getMessage() + "\"}";
-        }
-    }
+    private String toJson(Object obj) { return McpToolsConfig.serialize(obj); }
     
     /**
      * Test helper to invoke spring_find_beans programmatically.
@@ -312,7 +306,7 @@ public class SpringToolsConfig {
             
             return MAPPER.writeValueAsString(Map.of("modules", allResults));
         } catch (Exception e) {
-            return "{\"error\": \"" + e.getMessage() + "\"}";
+            return McpToolsConfig.errorJson("TOOL_EXECUTION_ERROR", e.getMessage());
         }
     }
 

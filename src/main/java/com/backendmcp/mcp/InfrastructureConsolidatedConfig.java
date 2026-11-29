@@ -155,7 +155,7 @@ public class InfrastructureConsolidatedConfig {
                                 return "{\"error\": \"Unknown action: " + action + "\"}";
                         }
                     } catch (Exception e) {
-                        return "{\"error\": \"" + e.getMessage() + "\"}";
+                        return McpToolsConfig.errorJson("TOOL_EXECUTION_ERROR", e.getMessage());
                     }
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -393,14 +393,7 @@ public class InfrastructureConsolidatedConfig {
         return sb.toString();
     }
 
-    private String toJson(Object obj) {
-        try {
-            return new com.fasterxml.jackson.databind.ObjectMapper()
-                    .writerWithDefaultPrettyPrinter().writeValueAsString(obj);
-        } catch (Exception e) {
-            return "{\"error\": \"" + e.getMessage() + "\"}";
-        }
-    }
+    private String toJson(Object obj) { return McpToolsConfig.serialize(obj); }
 
     public static final String CONFIG_SCHEMA = """
         {
@@ -576,7 +569,7 @@ public class InfrastructureConsolidatedConfig {
                     
                     Optional<TargetProject> targetProject = TargetProject.discover(projectRoot);
                     if (targetProject.isEmpty()) {
-                        return toJson(Map.of("error", "Not a recognized project", "projectRoot", projectRoot.toString()));
+                        return McpToolsConfig.errorJson("INVALID_PROJECT","Not a recognized project: "+projectRoot);
                     }
                     
                     ParallelModuleAnalyzer analyzer = new ParallelModuleAnalyzer(projectRoot);
@@ -666,7 +659,7 @@ public class InfrastructureConsolidatedConfig {
                     
                     Optional<TargetProject> targetProject = TargetProject.discover(projectRoot);
                     if (targetProject.isEmpty()) {
-                        return toJson(Map.of("error", "Not a recognized project", "projectRoot", projectRoot.toString()));
+                        return McpToolsConfig.errorJson("INVALID_PROJECT","Not a recognized project: "+projectRoot);
                     }
                     
                     ParallelModuleAnalyzer analyzer = new ParallelModuleAnalyzer(projectRoot);

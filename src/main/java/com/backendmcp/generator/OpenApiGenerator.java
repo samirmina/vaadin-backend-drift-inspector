@@ -12,11 +12,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * Generates an OpenAPI 3.0 specification from Spring Boot controller annotations.
  * Scans controllers for endpoint mappings and produces a YAML/OpenAPI document.
  */
 public final class OpenApiGenerator {
+
+    private static final Logger log = LoggerFactory.getLogger(OpenApiGenerator.class);
 
     private OpenApiGenerator() {}
 
@@ -106,7 +111,7 @@ public final class OpenApiGenerator {
             if (outputFile != null) {
                 Files.writeString(outputFile, spec);
             } else {
-                System.out.println(spec);
+                log.info("Generated OpenAPI spec:\n{}", spec);
             }
 
             return new GenerationResult(true,

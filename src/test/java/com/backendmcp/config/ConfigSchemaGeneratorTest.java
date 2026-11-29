@@ -113,4 +113,16 @@ class ConfigSchemaGeneratorTest {
         assertTrue(ex.getMessage().contains("Failed to generate schema"));
         assertTrue(ex.getCause() instanceof IOException);
     }
+
+    @Test
+    void testMainWritesFile() throws Exception {
+        java.nio.file.Path out = java.nio.file.Path.of("drift-inspector-schema.json");
+        java.nio.file.Files.deleteIfExists(out);
+        ConfigSchemaGenerator.main(new String[0]);
+        assertTrue(java.nio.file.Files.exists(out));
+        String content = java.nio.file.Files.readString(out);
+        assertTrue(content.contains("DriftInspectorConfig") || content.length() > 10);
+        java.nio.file.Files.deleteIfExists(out);
+    }
+
 }

@@ -81,6 +81,62 @@ class ControllerGeneratorTest {
     }
 
     @Test
+    void generateCreatesControllerForUnmatchedVaadinRoute(@TempDir Path root) throws Exception {
+        Path backendRoot = root.resolve("backend/src/main/java");
+        Path vaadinRoot = root.resolve("vaadin/src/main/java");
+        Files.createDirectories(backendRoot.resolve("com/example/api"));
+        Files.createDirectories(vaadinRoot.resolve("com/example/ui"));
+
+        Files.writeString(backendRoot.resolve("com/example/api/OtherController.java"), """
+                package com.example.api;
+                import org.springframework.web.bind.annotation.*;
+                @RestController
+                public class OtherController {
+                    @GetMapping("/other")
+                    public String get(){ return ""; }
+                }
+                """);
+        Files.writeString(vaadinRoot.resolve("com/example/ui/UserFormView.java"), """
+                package com.example.ui;
+                import com.vaadin.flow.router.Route;
+                @Route("/user-form")
+                public class UserFormView {}
+                """);
+
+        Path out = root.resolve("out");
+        ControllerGenerator.GenerationResult result = ControllerGenerator.generate(backendRoot, vaadinRoot, out);
+        assertTrue(result.success, String.valueOf(result.errors));
+        assertTrue(result.errors.isEmpty());
+        assertEquals(1, result.generatedFiles.size());
+        Path generated = Path.of(result.generatedFiles.get(0));
+        assertTrue(Files.exists(generated));
+        String content = Files.readString(generated);
+        assertTrue(content.contains("package com.backendmcp.controller.generated;"));
+        assertTrue(content.contains("@RestController"));
+        assertTrue(content.contains("@RequestMapping(\"/user-form\")"));
+        assertTrue(content.contains("class UserFormController"));
+        assertTrue(content.contains("ResponseEntity<Object> userForm()"));
+        assertTrue(content.contains("return ResponseEntity.ok().build();"));
+    }
+
+    @Test
+    void generateWithNullOutputDirGeneratesInMemory(@TempDir Path root) throws Exception {
+        Path backendRoot = root.resolve("backend/src/main/java");
+        Path vaadinRoot = root.resolve("vaadin/src/main/java");
+        Files.createDirectories(backendRoot.resolve("com/example/api"));
+        Files.createDirectories(vaadinRoot.resolve("com/example/ui"));
+        Files.writeString(vaadinRoot.resolve("com/example/ui/HelloView.java"), """
+                package com.example.ui;
+                import com.vaadin.flow.router.Route;
+                @Route("hello")
+                public class HelloView {}
+                """);
+        ControllerGenerator.GenerationResult result = ControllerGenerator.generate(backendRoot, vaadinRoot, null);
+        assertTrue(result.success, String.valueOf(result.errors));
+        assertFalse(result.generatedFiles.isEmpty());
+    }
+
+    @Test
     void testGenerateWhenAllViewsHaveEndpoints_reportsSkipped(@TempDir Path root) throws Exception {
         Path backendRoot = root.resolve("backend/src/main/java");
         Path vaadinRoot = root.resolve("vaadin/src/main/java");
@@ -110,5 +166,26 @@ class ControllerGeneratorTest {
         assertTrue(result.errors.isEmpty());
         assertTrue(result.generatedFiles.isEmpty());
         assertFalse(result.skippedViews.isEmpty());
+    }
+
+    @Test
+    void generationResultFieldsAndDefensiveCopies() {
+        List<String> generated = new java.util.ArrayList<>(List.of("A.java"));
+        List<String> skipped = new java.util.ArrayList<>(List.of("skip"));
+        List<String> errors = new java.util.ArrayList<>(List.of("err"));
+        ControllerGenerator.GenerationResult result = new ControllerGenerator.GenerationResult(
+                false, generated, skipped, errors);
+
+        assertFalse(result.success);
+        assertEquals(List.of("A.java"), result.generatedFiles);
+        assertEquals(List.of("skip"), result.skippedViews);
+        assertEquals(List.of("err"), result.errors);
+
+        generated.add("B.java");
+        skipped.add("skip2");
+        errors.add("err2");
+        assertEquals(2, result.generatedFiles.size());
+        assertEquals(2, result.skippedViews.size());
+        assertEquals(2, result.errors.size());
     }
 }

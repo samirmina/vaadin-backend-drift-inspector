@@ -54,7 +54,10 @@ class SpringToolsIntegrationTest {
         Files.writeString(srcMain.resolve("UserRepository.java"), """
             package com.example;
             import org.springframework.data.jpa.repository.JpaRepository;
-            public interface UserRepository extends JpaRepository<User, Long> {}
+            import java.util.List;
+            public interface UserRepository extends JpaRepository<User, Long> {
+                List<User> findByEmail(String email);
+            }
             """);
 
         // UserService
@@ -197,7 +200,9 @@ class SpringToolsIntegrationTest {
             """);
 
         // UserService for Vaadin
-        Files.writeString(tempDir.resolve("vaadin-project/src/main/java/com/example/service/UserService.java"), """
+        Path vaadinServiceDir = tempDir.resolve("vaadin-project/src/main/java/com/example/service");
+        Files.createDirectories(vaadinServiceDir);
+        Files.writeString(vaadinServiceDir.resolve("UserService.java"), """
             package com.example.service;
             import org.springframework.stereotype.Service;
             import java.util.List;
@@ -210,7 +215,7 @@ class SpringToolsIntegrationTest {
             """);
 
         // User for Vaadin
-        Files.writeString(tempDir.resolve("vaadin-project/src/main/java/com/example/service/User.java"), """
+        Files.writeString(vaadinServiceDir.resolve("User.java"), """
             package com.example.service;
             public class User {
                 private Long id;
@@ -241,9 +246,9 @@ class SpringToolsIntegrationTest {
         boolean hasRepository = analysis.beans().stream().anyMatch(b -> b.type().equals("Repository"));
         boolean hasConfig = analysis.beans().stream().anyMatch(b -> b.type().equals("Configuration Bean"));
 
-        assertTrue(hasService);
-        assertTrue(hasRepository);
-        assertTrue(hasConfig);
+        assertTrue(hasService, "beans=" + analysis.beans().stream().map(SpringBeanAnalyzer.SpringBean::type).toList());
+        assertTrue(hasRepository, "beans=" + analysis.beans().stream().map(SpringBeanAnalyzer.SpringBean::type).toList());
+        assertTrue(hasConfig, "beans=" + analysis.beans().stream().map(SpringBeanAnalyzer.SpringBean::type).toList());
     }
 
     @Test

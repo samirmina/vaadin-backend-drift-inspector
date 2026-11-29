@@ -2,6 +2,8 @@ package com.backendmcp.benchmark;
 
 import com.backendmcp.platform.TargetProject;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.io.BufferedWriter;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -18,6 +20,7 @@ import java.util.function.Supplier;
  * Runs benchmarks and exports results in JProfiler-compatible format (.jps, .csv, .json).
  */
 public class JProfilerBenchmarkRunner {
+    private static final Logger log = LoggerFactory.getLogger(JProfilerBenchmarkRunner.class);
 
     private final TargetProject project;
     private final BenchmarkConfig config;
@@ -77,7 +80,7 @@ public class JProfilerBenchmarkRunner {
     }
 
     private void runWarmup() throws InterruptedException {
-        System.out.println("[JProfilerBenchmark] Running warmup (" + config.warmupIterations() + " iterations)...");
+        log.info("{}", "[JProfilerBenchmark] Running warmup (" + config.warmupIterations() + " iterations)...");
         for (int i = 0; i < config.warmupIterations(); i++) {
             runIterationInternal();
         }
@@ -87,7 +90,7 @@ public class JProfilerBenchmarkRunner {
     }
 
     private void runIteration(int iteration) throws InterruptedException {
-        System.out.println("[JProfilerBenchmark] Running iteration " + (iteration + 1) + "/" + config.iterations());
+        log.info("{}", "[JProfilerBenchmark] Running iteration " + (iteration + 1) + "/" + config.iterations());
         runIterationInternal();
         
         // Brief pause between iterations
@@ -118,7 +121,7 @@ public class JProfilerBenchmarkRunner {
         try {
             benchmark.get();
         } catch (Exception e) {
-            System.err.println("[JProfilerBenchmark] Benchmark '" + name + "' failed: " + e.getMessage());
+            log.warn("{}", "[JProfilerBenchmark] Benchmark '" + name + "' failed: " + e.getMessage());
         }
         
         Instant end = Instant.now();
@@ -138,7 +141,7 @@ public class JProfilerBenchmarkRunner {
     private void runWithJFR(String name, Supplier<Void> benchmark) {
         // JFR recording would require JDK Flight Recorder API
         // For now, run simple and note JFR was requested
-        System.out.println("[JProfilerBenchmark] JFR recording requested for '" + name + "' (not fully implemented)");
+        log.info("{}", "[JProfilerBenchmark] JFR recording requested for '" + name + "' (not fully implemented)");
         runSimple(name, benchmark);
     }
 
@@ -172,7 +175,7 @@ public class JProfilerBenchmarkRunner {
         // Export JProfiler-compatible format (simplified)
         exportJProfilerFormat(outputDir.resolve("benchmark.jps"));
         
-        System.out.println("[JProfilerBenchmark] Results exported to: " + outputDir);
+        log.info("{}", "[JProfilerBenchmark] Results exported to: " + outputDir);
     }
 
     private void exportCsv(Path file) throws IOException {
@@ -180,8 +183,8 @@ public class JProfilerBenchmarkRunner {
             writer.write("name,iteration,timestamp,duration_ms,memory_delta_bytes,cpu_delta_ns,thread_count\n");
             for (int i = 0; i < results.size(); i++) {
                 BenchmarkResult r = results.get(i);
-                writer.write(String.format("%s,%d,%s,%d,%d,%d,%d\n",
-                    escapeCsv(r.name()), i, r.timestamp(), r.durationMs(), 
+                writer.write(String.format("%s,%d,%s,%d,%d,%d,%d%n",
+                    escapeCsv(r.name()), i, r.timestamp(), r.durationMs(),
                     r.memoryDeltaBytes(), r.cpuDeltaNs(), r.threadCount()));
             }
         }

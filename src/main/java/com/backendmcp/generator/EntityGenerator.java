@@ -14,12 +14,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * Generates JPA entity classes and Spring Data repository interfaces from
  * Vaadin binder configurations. Helps close Gap 2 (missing JPA entities,
  * repositories, and DTOs).
  */
 public final class EntityGenerator {
+
+    private static final Logger log = LoggerFactory.getLogger(EntityGenerator.class);
 
     private EntityGenerator() {}
 
@@ -94,7 +99,7 @@ public final class EntityGenerator {
                     if (outputDir != null) {
                         Files.writeString(entityFile, entitySource);
                     } else {
-                        System.out.println(entitySource);
+                        log.info("Generated entity source:\n{}", entitySource);
                     }
                     generatedFiles.add(entityFile.toString());
 
@@ -104,7 +109,7 @@ public final class EntityGenerator {
                     if (outputDir != null) {
                         Files.writeString(repoFile, repoSource);
                     } else {
-                        System.out.println(repoSource);
+                        log.info("Generated repository source:\n{}", repoSource);
                     }
                     generatedFiles.add(repoFile.toString());
 

@@ -77,7 +77,7 @@ public class TracingRunner {
         
         // Build command
         List<String> command = new ArrayList<>();
-        command.add("java");
+        command.add(javaCommand());
         command.add("-javaagent:" + agentJar + "=" + agentArgs);
         command.add("-cp");
         command.add(String.join(File.pathSeparator, classpath));
@@ -102,7 +102,7 @@ public class TracingRunner {
         String agentArgs = "output=" + outputFile;
         
         List<String> command = new ArrayList<>();
-        command.add("java");
+        command.add(javaCommand());
         command.add("-javaagent:" + agentJar + "=" + agentArgs);
         command.add("-jar");
         command.add(fatJar.toString());
@@ -190,6 +190,18 @@ public class TracingRunner {
         });
         t.start();
         return t;
+    }
+
+    private String javaCommand() {
+        String path = env.getOrDefault("PATH", System.getenv().getOrDefault("PATH", ""));
+        for (String dir : path.split(File.pathSeparator)) {
+            if (dir == null || dir.isBlank()) continue;
+            Path candidate = Path.of(dir, "java");
+            if (Files.isRegularFile(candidate) && Files.isExecutable(candidate)) {
+                return candidate.toString();
+            }
+        }
+        return "java";
     }
 
     /**

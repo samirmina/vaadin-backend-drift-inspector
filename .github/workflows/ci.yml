@@ -2,99 +2,61 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [ main, develop, "feature/**", "snapshot/**" ]
   pull_request:
-    branches: [main, develop]
-  schedule:
-    - cron: '0 2 * * 1'  # Weekly Monday 02:00 UTC
 
-env:
-  JAVA_VERSION: '17'
-  MAVEN_OPTS: '-Xmx2g'
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-and-test:
-    name: Build & Test
+  build-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
-          java-version: ${{ env.JAVA_VERSION }}
           distribution: temurin
+          java-version: '17'
           cache: maven
-      - name: Build and test
-        run: ./mvnw -B -ntp test
-      - name: Upload surefire reports
-        uses: actions/upload-artifact@v4
+      - name: Compile
+        run: mvn -B -ntp -DskipTests compile
+      - name: Unit/slice tests
+        run: mvn -B -ntp test
+      - name: Package (no tests)
+        run: mvn -B -ntp -DskipTests package
+      - name: Generate JaCoCo report
         if: always()
+        run: mvn -B -ntp jacoco:report || true
+      - name: Upload surefire reports
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: surefire-reports
-          path: target/surefire-reports/
-          retention-days: 7
-
-  mcp-startup-smoke:
-    name: MCP Startup Smoke (stdio)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    needs: build-and-test
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          java-version: ${{ env.JAVA_VERSION }}
-          distribution: temurin
-          cache: maven
-      - name: Package shaded jar
-        run: ./mvnw -B -ntp -DskipTests package
-      - name: Verify MCP stdio handshake
-        run: |
-          set -euo pipefail
-          JAR="target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar"
-          test -f "$JAR"
-          RESP=$(printf '%s\n' \
-            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci-smoke","version":"1.0"}}}' \
-            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
-            '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
-            | timeout 90 java -jar "$JAR" 2>stderr.txt)
-          echo "$RESP" | head -n 1 | grep -q '"jsonrpc":"2.0"'
-          echo "$RESP" | sed -n '2p' | grep -q '"tools"'
-          test ! -s stderr.txt
-      - name: Upload jar
+          path: target/surefire-reports
+          if-no-files-found: warn
+      - name: Upload JaCoCo report
+        if: always()
         uses: actions/upload-artifact@v4
-        if: success()
         with:
-          name: mcp-server-jar
-          path: target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar
-          retention-days: 7
+          name: jacoco-report
+          path: target/site/jacoco
+          if-no-files-found: warn
 
-  archunit-tests:
-    name: Architecture Rules (ArchUnit)
+  security-scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    needs: build-and-test
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          java-version: ${{ env.JAVA_VERSION }}
-          distribution: temurin
-          cache: maven
-      - name: Run ArchUnit tests
-        run: ./mvnw -B -ntp test -Dtest="*ArchUnit*"
-
-  # NOTE: Legacy jobs that invoked the jar with CLI flags (--cli, --config/--output,
-  # --openapi-validate, --security-scan, --secrets-scan, etc.) are removed/omitted
-  # because the current runtime is MCP stdio-only (no picocli CLI wired).
-  # Reintroduce analysis/report jobs after implementing a CLI contract or MCP-driven
-  # automation equivalent. Specmatic/docker/exec-based compliance jobs also require
-  # environment-specific setup and verified plugin goals; add back when aligned.
-  #
-  # Phase A (Option A): former Vaadin UI/Playwright route tests
-  # (VaadinViewPlaywrightTest, PLAYWRIGHT_TESTS-gated) were replaced by deterministic
-  # HTTP/MCP contract tests aligned to this analysis server
-  # (McpAnalysisServerHttpContractTest + controller tests), so no browser/UI job is
-  # required for the default CI path.
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml

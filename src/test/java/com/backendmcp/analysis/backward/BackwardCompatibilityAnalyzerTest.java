@@ -77,6 +77,45 @@ class BackwardCompatibilityAnalyzerTest {
     }
 
     @Test
+    void boundaryConditionsForFindings(@TempDir Path root) throws Exception {
+        Path src = root.resolve("src");
+        Files.createDirectories(src);
+        Files.createDirectories(src.resolve("dir.java"));
+        Files.writeString(src.resolve("readme.txt"), "@GetMapping(\"/x/{id}\") @RequestBody enum X { A, B }");
+        BackwardCompatibilityAnalyzer.BackwardCompatibilityAnalysisResult r0 = new BackwardCompatibilityAnalyzer().analyze(root);
+        assertEquals(0, r0.totalFindings());
+        assertEquals(0, r0.enumValueCount());
+        assertEquals(0, r0.requestBodyTypeCount());
+
+        Files.writeString(src.resolve("A.java"), "class A { @GetMapping(\"/users\") void a(){} }");
+        BackwardCompatibilityAnalyzer.BackwardCompatibilityAnalysisResult r1 = new BackwardCompatibilityAnalyzer().analyze(root);
+        assertTrue(r1.findings().stream().noneMatch(f -> "PATH_VARIABLE_ENDPOINT".equals(f.ruleId())));
+
+        Files.writeString(src.resolve("B.java"), "class B { @GetMapping(\"/users/{id}\") void b(@PathVariable String id){} }");
+        BackwardCompatibilityAnalyzer.BackwardCompatibilityAnalysisResult r2 = new BackwardCompatibilityAnalyzer().analyze(root);
+        assertTrue(r2.findings().stream().anyMatch(f -> "PATH_VARIABLE_ENDPOINT".equals(f.ruleId()) && f.description().contains("{id}")));
+
+        Path src2 = root.resolve("src2");
+        Files.createDirectories(src2);
+        Files.writeString(src2.resolve("E.java"), "enum E {\n    ACTIVE,\n}\n");
+        BackwardCompatibilityAnalyzer.BackwardCompatibilityAnalysisResult r3 = new BackwardCompatibilityAnalyzer().analyze(src2);
+        assertEquals(0, r3.enumValueCount()); // ^ without MULTILINE matches only input start; enum values after lines don't match
+        Path src2b = root.resolve("src2b");
+        Files.createDirectories(src2b);
+        Files.writeString(src2b.resolve("E.java"), " ACTIVE,\n");
+        BackwardCompatibilityAnalyzer.BackwardCompatibilityAnalysisResult r3b = new BackwardCompatibilityAnalyzer().analyze(src2b);
+        assertTrue(r3b.enumValueCount() >= 1);
+        assertTrue(r3b.findings().stream().anyMatch(f -> "ENUM_VALUES_PRESENT".equals(f.ruleId())));
+
+        Path src3 = root.resolve("src3");
+        Files.createDirectories(src3);
+        Files.writeString(src3.resolve("R.java"), "class R { void m(@RequestBody String b){} }");
+        BackwardCompatibilityAnalyzer.BackwardCompatibilityAnalysisResult r4 = new BackwardCompatibilityAnalyzer().analyze(src3);
+        assertTrue(r4.findings().stream().anyMatch(f -> "REQUEST_BODY_USAGE".equals(f.ruleId())));
+        assertTrue(r4.requestBodyTypeCount() >= 1);
+    }
+
+    @Test
     void findingAndCountersAccessible() {
         BackwardCompatibilityAnalyzer.BackwardCompatibilityFinding f =
                 new BackwardCompatibilityAnalyzer.BackwardCompatibilityFinding("R", "Critical", "f", "d", "rec");
@@ -101,4 +140,29 @@ class BackwardCompatibilityAnalyzerTest {
         assertFalse(r.hasHigh());
         assertNotNull(r.toSummary());
     }
+
+    @Test
+    void findingAndResultAccessorsFull() {
+        BackwardCompatibilityAnalyzer.BackwardCompatibilityFinding high = new BackwardCompatibilityAnalyzer.BackwardCompatibilityFinding("H","High","fp","d","rec");
+        BackwardCompatibilityAnalyzer.BackwardCompatibilityFinding med = new BackwardCompatibilityAnalyzer.BackwardCompatibilityFinding("M","Medium","fp","d","rec");
+        BackwardCompatibilityAnalyzer.BackwardCompatibilityFinding low = new BackwardCompatibilityAnalyzer.BackwardCompatibilityFinding("L","Low","fp","d","rec");
+        BackwardCompatibilityAnalyzer.BackwardCompatibilityAnalysisResult r = new BackwardCompatibilityAnalyzer.BackwardCompatibilityAnalysisResult(
+                java.util.List.of(high, med, low), 1,2,3,4,5,6);
+        assertEquals(3, r.totalFindings());
+        assertEquals(0, r.criticalCount());
+        assertEquals(1, r.highCount());
+        assertEquals(1, r.mediumCount());
+        assertEquals(1, r.lowCount());
+        assertFalse(r.hasCritical());
+        assertTrue(r.hasHigh());
+        String s = r.toSummary();
+        assertTrue(s.contains("  High: 1"));
+        assertTrue(s.contains("  Medium: 1"));
+        assertTrue(s.contains("  Low: 1"));
+        BackwardCompatibilityAnalyzer.BackwardCompatibilityAnalysisResult empty = new BackwardCompatibilityAnalyzer.BackwardCompatibilityAnalysisResult(
+                java.util.List.of(), 0,0,0,0,0,0);
+        assertFalse(empty.hasCritical());
+        assertFalse(empty.hasHigh());
+    }
+
 }

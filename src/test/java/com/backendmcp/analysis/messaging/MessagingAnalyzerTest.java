@@ -146,4 +146,126 @@ class MessagingAnalyzerTest {
         assertNotNull(none.toSummary());
     }
 
+    @Test
+    void ignoresNonJavaAndDirectories(@TempDir Path root) throws Exception {
+        Files.createDirectories(root.resolve("src/Fake.java"));
+        Files.writeString(root.resolve("src/readme.txt"), "@JmsListener @RabbitListener @KafkaListener dlq acknowledge ErrorHandler concurrency @Retryable MessageConverter");
+        Files.writeString(root.resolve("src/script.js"), "@KafkaListener void x(){}");
+        MessagingAnalyzer.MessagingAnalysisResult r = new MessagingAnalyzer().analyze(root);
+        assertEquals(0, r.jmsListenerCount());
+        assertEquals(0, r.rabbitListenerCount());
+        assertEquals(0, r.kafkaListenerCount());
+        assertEquals(0, r.totalFindings());
+    }
+
+    @Test
+    void listenerBoundariesAndFlags(@TempDir Path root) throws Exception {
+        Path src = root.resolve("src");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("L.java"), """
+                class L {
+                  @JmsListener(destination="q") void j(String m){}
+                  @RabbitListener(queues="q") void r(String m){}
+                  @KafkaListener(topics="t") void k(String m){}
+                }
+                """);
+        MessagingAnalyzer.MessagingAnalysisResult r = new MessagingAnalyzer().analyze(root);
+        assertEquals(1, r.jmsListenerCount());
+        assertEquals(1, r.rabbitListenerCount());
+        assertEquals(1, r.kafkaListenerCount());
+        assertFalse(r.hasDlqConfig());
+        assertFalse(r.hasRetryConfig());
+        assertTrue(r.findings().stream().anyMatch(f -> "NO_DLQ_CONFIGURATION".equals(f.ruleId())));
+        assertTrue(r.findings().stream().anyMatch(f -> "NO_RETRY_CONFIGURATION".equals(f.ruleId())));
+
+        Path src2 = root.resolve("src2");
+        Files.createDirectories(src2);
+        Files.writeString(src2.resolve("L.java"), """
+                class L {
+                  @KafkaListener(topics="t") void k(String m){}
+                  void cfg(){ String x="deadLetter dlq"; acknowledge(); ErrorHandler e; concurrency=3; @Retryable int z; }
+                }
+                """);
+        MessagingAnalyzer.MessagingAnalysisResult r2 = new MessagingAnalyzer().analyze(src2);
+        assertTrue(r2.hasDlqConfig());
+        assertTrue(r2.hasAckModeConfig());
+        assertTrue(r2.hasConcurrencyConfig());
+        assertTrue(r2.hasRetryConfig());
+        assertTrue(r2.findings().stream().noneMatch(f -> "NO_DLQ_CONFIGURATION".equals(f.ruleId())));
+        assertTrue(r2.findings().stream().noneMatch(f -> "NO_RETRY_CONFIGURATION".equals(f.ruleId())));
+    }
+
+    @Test
+    void perFileListenerWithoutDlqOrErrorHandler(@TempDir Path root) throws Exception {
+        Path src = root.resolve("src");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("L.java"), "class L { @KafkaListener(topics=\"t\") void k(String m){} }");
+        MessagingAnalyzer.MessagingAnalysisResult r = new MessagingAnalyzer().analyze(root);
+        assertTrue(r.listenersWithoutDlqCount() >= 1);
+        assertTrue(r.listenersWithoutErrorHandlerCount() >= 1);
+        assertTrue(r.findings().stream().anyMatch(f -> "LISTENER_WITHOUT_DLQ".equals(f.ruleId())));
+        assertTrue(r.findings().stream().anyMatch(f -> "LISTENER_WITHOUT_ERROR_HANDLER".equals(f.ruleId())));
+    }
+
+    @Test
+    void configWithoutKafkaOrRabbit(@TempDir Path root) throws Exception {
+        Files.writeString(root.resolve("application.properties"), "server.port=1\n");
+        MessagingAnalyzer.MessagingAnalysisResult r = new MessagingAnalyzer().analyze(root);
+        assertEquals(0, r.kafkaListenerCount());
+        assertEquals(0, r.rabbitListenerCount());
+    }
+
+    @Test
+    void multipleListenersCounted(@TempDir Path root) throws Exception {
+        Path src=root.resolve("src"); Files.createDirectories(src);
+        Files.writeString(src.resolve("L.java"), "import org.springframework.kafka.annotation.KafkaListener; class L{@KafkaListener(topics=\"a\") void a(){} @KafkaListener(topics=\"b\") void b(){}}");
+        MessagingAnalyzer.MessagingAnalysisResult r = new MessagingAnalyzer().analyze(root);
+        assertTrue(r.kafkaListenerCount() >= 1);
+        assertTrue(r.findings() != null);
+    }
+
+    @Test
+    void findingAndResultAccessors() {
+        MessagingAnalyzer.MessagingFinding f = new MessagingAnalyzer.MessagingFinding("R","High","fp","d","rec");
+        assertEquals("R", f.ruleId());
+        assertEquals("High", f.severity());
+        assertEquals("fp", f.filePath());
+        assertEquals("d", f.description());
+        assertEquals("rec", f.recommendation());
+        MessagingAnalyzer.MessagingFinding crit = new MessagingAnalyzer.MessagingFinding("C","Critical","fp","d","rec");
+        MessagingAnalyzer.MessagingFinding med = new MessagingAnalyzer.MessagingFinding("M","Medium","fp","d","rec");
+        MessagingAnalyzer.MessagingFinding low = new MessagingAnalyzer.MessagingFinding("L","Low","fp","d","rec");
+        MessagingAnalyzer.MessagingAnalysisResult r = new MessagingAnalyzer.MessagingAnalysisResult(
+                java.util.List.of(f,crit,med,low),1,2,3,4,5,true,true,true,true);
+        assertEquals(4, r.totalFindings());
+        assertEquals(1, r.criticalCount());
+        assertEquals(1, r.highCount());
+        assertEquals(1, r.mediumCount());
+        assertEquals(1, r.lowCount());
+        assertEquals(1, r.jmsListenerCount());
+        assertEquals(2, r.rabbitListenerCount());
+        assertEquals(3, r.kafkaListenerCount());
+        assertEquals(4, r.listenersWithoutDlqCount());
+        assertEquals(5, r.listenersWithoutErrorHandlerCount());
+        assertTrue(r.hasDlqConfig());
+        assertTrue(r.hasAckModeConfig());
+        assertTrue(r.hasConcurrencyConfig());
+        assertTrue(r.hasRetryConfig());
+        assertTrue(r.hasCritical());
+        assertTrue(r.hasHigh());
+        String s = r.toSummary();
+        assertTrue(s.contains("  Critical: 1"));
+        assertTrue(s.contains("  High: 1"));
+        assertTrue(s.contains("  Medium: 1"));
+        assertTrue(s.contains("  Low: 1"));
+        MessagingAnalyzer.MessagingAnalysisResult empty = new MessagingAnalyzer.MessagingAnalysisResult(
+                java.util.List.of(),0,0,0,0,0,false,false,false,false);
+        assertFalse(empty.hasCritical());
+        assertFalse(empty.hasHigh());
+        assertFalse(empty.hasDlqConfig());
+        assertFalse(empty.hasAckModeConfig());
+        assertFalse(empty.hasConcurrencyConfig());
+        assertFalse(empty.hasRetryConfig());
+    }
+
 }

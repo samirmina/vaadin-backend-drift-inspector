@@ -10,11 +10,16 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * Java Agent for runtime tracing and performance monitoring.
  * Can be attached at JVM startup (-javaagent:tracing-agent.jar) or dynamically.
  */
 public class TracingAgent {
+
+    private static final Logger log = LoggerFactory.getLogger(TracingAgent.class);
 
     private static final Set<String> TRACED_PACKAGES = ConcurrentHashMap.newKeySet();
     private static final AtomicLong TRACE_COUNT = new AtomicLong(0);
@@ -32,7 +37,7 @@ public class TracingAgent {
         // Add transformer for class instrumentation
         inst.addTransformer(new TracingAgentTransformer(), true);
         
-        System.out.println("[TracingAgent] Initialized with packages: " + TRACED_PACKAGES);
+        log.info("[TracingAgent] Initialized with packages: {}", TRACED_PACKAGES);
     }
 
     /**
@@ -54,10 +59,10 @@ public class TracingAgent {
                 }
             }
         } catch (UnmodifiableClassException e) {
-            System.err.println("[TracingAgent] Failed to retransform classes: " + e.getMessage());
+            log.warn("[TracingAgent] Failed to retransform classes: {}", e.getMessage());
         }
         
-        System.out.println("[TracingAgent] Dynamically attached with packages: " + TRACED_PACKAGES);
+        log.info("[TracingAgent] Dynamically attached with packages: {}", TRACED_PACKAGES);
     }
 
     private static void parseAgentArgs(String agentArgs) {
@@ -130,6 +135,17 @@ public class TracingAgent {
     }
 
     /**
+     * Record a method call from instrumented bytecode.
+     */
+    public static void recordCall(String className, String methodName, long durationNanos, boolean exception) {
+        long count = TRACE_COUNT.incrementAndGet();
+        Consumer<TraceEvent> listener = TRACE_LISTENER;
+        if (listener != null) {
+            listener.accept(new TraceEvent(System.currentTimeMillis(), className, methodName, durationNanos, Thread.currentThread().getName(), true, new String[0]));
+        }
+    }
+
+    /**
      * Trace event record.
      */
     public record TraceEvent(
@@ -161,7 +177,7 @@ public class TracingAgent {
                 // Use the ASM-based transformer
                 return TracingTransformer.transform(className, classfileBuffer);
             } catch (Exception e) {
-                System.err.println("[TracingAgent] Failed to transform " + className + ": " + e.getMessage());
+                log.warn("[TracingAgent] Failed to transform {}: {}", className, e.getMessage());
                 return null;
             }
         }

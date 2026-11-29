@@ -101,6 +101,26 @@ class SessionCsrfAnalyzerTest {
     }
 
     @Test
+    void configPropertiesNotPickedFromJavaAndDirsIgnored(@TempDir Path root) throws Exception {
+        Files.createDirectories(root.resolve("src/main/java/com/example"));
+        Files.createDirectories(root.resolve("src/main/resources/application.properties")); // dir, not file
+        Files.writeString(root.resolve("src/main/java/com/example/Sec.java"),
+                "package com.example;\n" +
+                "import org.springframework.security.web.SecurityFilterChain;\n" +
+                "public class Sec { SecurityFilterChain chain; " +
+                "String t=\"server.servlet.session.timeout=30m\"; " +
+                "String s=\"same-site=lax\"; " +
+                "String sc=\"cookie.secure=true\"; " +
+                "String h=\"httpOnly=true\"; }\n");
+        SessionCsrfAnalyzer.SessionCsrfAnalysisResult r = new SessionCsrfAnalyzer().analyze(root);
+        assertTrue(r.hasSecurityConfig());
+        assertFalse(r.hasSessionTimeout());
+        assertFalse(r.hasSameSiteConfig());
+        assertFalse(r.hasSecureCookieConfig());
+        assertFalse(r.hasHttpOnlyCookieConfig());
+    }
+
+    @Test
     void findingAccessors() {
         SessionCsrfAnalyzer.SessionCsrfFinding f = new SessionCsrfAnalyzer.SessionCsrfFinding("R", "Low", "fp", "d", "rec");
         assertEquals("R", f.ruleId());
@@ -109,4 +129,46 @@ class SessionCsrfAnalyzerTest {
         assertEquals("d", f.description());
         assertEquals("rec", f.recommendation());
     }
+
+    @Test
+    void findingAndResultAccessors() {
+        SessionCsrfAnalyzer.SessionCsrfFinding f = new SessionCsrfAnalyzer.SessionCsrfFinding("R", "High", "fp", "d", "rec");
+        assertEquals("R", f.ruleId());
+        assertEquals("High", f.severity());
+        assertEquals("fp", f.filePath());
+        assertEquals("d", f.description());
+        assertEquals("rec", f.recommendation());
+        SessionCsrfAnalyzer.SessionCsrfFinding crit = new SessionCsrfAnalyzer.SessionCsrfFinding("C","Critical","fp","d","rec");
+        SessionCsrfAnalyzer.SessionCsrfFinding med = new SessionCsrfAnalyzer.SessionCsrfFinding("M","Medium","fp","d","rec");
+        SessionCsrfAnalyzer.SessionCsrfFinding low = new SessionCsrfAnalyzer.SessionCsrfFinding("L","Low","fp","d","rec");
+        SessionCsrfAnalyzer.SessionCsrfAnalysisResult r = new SessionCsrfAnalyzer.SessionCsrfAnalysisResult(
+                java.util.List.of(f, crit, med, low), 1,true,true,true,true,true,true,true);
+        assertEquals(4, r.totalFindings());
+        assertEquals(1, r.criticalCount());
+        assertEquals(1, r.highCount());
+        assertEquals(1, r.mediumCount());
+        assertEquals(1, r.lowCount());
+        assertEquals(1, r.securityConfigClassCount());
+        assertTrue(r.hasSecurityConfig());
+        assertTrue(r.hasCsrfConfig());
+        assertTrue(r.hasCsrfDisabled());
+        assertTrue(r.hasSessionTimeout());
+        assertTrue(r.hasSameSiteConfig());
+        assertTrue(r.hasSecureCookieConfig());
+        assertTrue(r.hasHttpOnlyCookieConfig());
+        assertTrue(r.hasCritical());
+        assertTrue(r.hasHigh());
+        String s = r.toSummary();
+        assertTrue(s.contains("  Critical: 1"));
+        assertTrue(s.contains("  High: 1"));
+        assertTrue(s.contains("  Medium: 1"));
+        assertTrue(s.contains("  Low: 1"));
+        SessionCsrfAnalyzer.SessionCsrfAnalysisResult empty = new SessionCsrfAnalyzer.SessionCsrfAnalysisResult(
+                java.util.List.of(), 0,false,false,false,false,false,false,false);
+        assertFalse(empty.hasCritical());
+        assertFalse(empty.hasHigh());
+        assertEquals(0, empty.criticalCount());
+        assertEquals(0, empty.highCount());
+    }
+
 }

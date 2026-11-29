@@ -279,4 +279,166 @@ class OpenApiAnalyzerTest {
         assertThat(spec.endpoints()).extracting(OpenApiEndpoint::httpMethod)
             .containsExactlyInAnyOrder("GET", "POST", "PUT", "DELETE", "PATCH");
     }
+
+    @Test
+    void shouldParseParametersSchemasSecurityAndResponses() throws IOException {
+        String yamlContent = """
+            openapi: 3.0.0
+            info:
+              title: Rich API
+              version: 2.0.0
+            servers:
+              - url: https://api.example.com
+            paths:
+              /items/{id}:
+                get:
+                  operationId: getItem
+                  summary: Get item
+                  description: desc
+                  deprecated: true
+                  tags: [items, public]
+                  security:
+                    - oauth2: [read]
+                  parameters:
+                    - name: id
+                      in: path
+                      required: true
+                      description: id param
+                      schema:
+                        type: integer
+                        format: int64
+                        example: 7
+                    - name: q
+                      in: query
+                      required: false
+                      deprecated: true
+                      allowEmptyValue: true
+                      schema:
+                        type: string
+                        example: hi
+                        properties:
+                          nested:
+                            type: string
+                    - name: refParam
+                      in: query
+                      schema:
+                        $ref: '#/components/schemas/RefType'
+                  responses:
+                    '200':
+                      description: OK
+                      headers:
+                        X-Rate:
+                          description: rate
+                      content:
+                        application/json:
+                          schema:
+                            $ref: '#/components/schemas/Item'
+                          examples:
+                            sample:
+                              value: {id: 1}
+                    '404':
+                      description: Missing
+                      content:
+                        application/json:
+                          schema:
+                            type: object
+                            format: f
+                post:
+                  operationId: create
+                  responses:
+                    '201':
+                      description: Created
+            components:
+              schemas:
+                Item:
+                  type: object
+                  title: Item
+                  description: item desc
+                  required: [id]
+                  properties:
+                    id:
+                      type: integer
+                    tags:
+                      type: array
+                      items:
+                        type: string
+                  xml:
+                    name: item
+                  nullable: true
+                  deprecated: false
+                  readOnly: false
+                  writeOnly: false
+                Enumed:
+                  type: string
+                  enum: [A, B]
+                  default: A
+                  example: A
+                  discriminator:
+                    propertyName: kind
+                Composed:
+                  allOf:
+                    - type: object
+                  anyOf:
+                    - type: object
+                  oneOf:
+                    - type: object
+              securitySchemes:
+                oauth2:
+                  type: oauth2
+                  description: OAuth
+                  flows:
+                    implicit:
+                      authorizationUrl: https://auth
+                      scopes: {}
+            security:
+              - oauth2: []
+            """;
+
+        Path specFile = tempDir.resolve("rich.yaml");
+        Files.writeString(specFile, yamlContent);
+
+        OpenApiAnalyzer analyzer = new OpenApiAnalyzer();
+        OpenApiSpec spec = analyzer.analyze(specFile);
+
+        assertThat(spec.basePath()).isEqualTo("https://api.example.com");
+        assertThat(spec.globalSecurityRequirements()).contains("oauth2");
+        assertThat(spec.securitySchemes()).containsKey("oauth2");
+        assertThat(spec.schemas()).containsKeys("Item", "Enumed", "Composed");
+
+        OpenApiEndpoint get = spec.endpoints().stream().filter(e -> "GET".equals(e.httpMethod())).findFirst().orElseThrow();
+        assertThat(get.operationId()).isEqualTo("getItem");
+        assertThat(get.deprecated()).isTrue();
+        assertThat(get.tags()).containsExactly("items", "public");
+        assertThat(get.securityRequirements()).contains("oauth2");
+        assertThat(get.parameters()).hasSize(3);
+        assertThat(get.parameters().stream().anyMatch(p -> p.schemaRef() != null && !p.schemaRef().isEmpty())).isTrue();
+        assertThat(get.errorResponses()).containsKey(404);
+        assertThat(get.successResponse()).isNotNull();
+        assertThat(get.successResponse().description()).isEqualTo("OK");
+    }
+
+    @Test
+    void shouldAnalyzeByDirectoryAndHandleMissingSpec(@TempDir Path root) throws Exception {
+        OpenApiAnalyzer analyzer = new OpenApiAnalyzer();
+        OpenApiSpec missing = analyzer.analyze(root, root.resolve("missing"));
+        assertThat(missing.infoTitle()).isEqualTo("Unknown");
+
+        Path specDir = root.resolve("specs");
+        Files.createDirectories(specDir);
+        Files.writeString(specDir.resolve("openapi-test.json"), """
+                {"openapi":"3.0.0","info":{"title":"Dir API","version":"1.0.0"},"paths":{"/ping":{"get":{"responses":{"200":{"description":"ok"}}}}}}
+                """);
+        OpenApiSpec found = analyzer.analyze(root, specDir);
+        assertThat(found.infoTitle()).isEqualTo("Dir API");
+        assertThat(found.endpoints()).hasSize(1);
+    }
+
+    @Test
+    void shouldHandleJsonContentAndEmptyPaths() throws IOException {
+        Path specFile = tempDir.resolve("empty.json");
+        Files.writeString(specFile, "{\"openapi\":\"3.0.0\",\"info\":{\"title\":\"E\",\"version\":\"1\"},\"paths\":{}}");
+        OpenApiSpec spec = new OpenApiAnalyzer().analyze(specFile);
+        assertThat(spec.endpoints()).isEmpty();
+        assertThat(spec.schemas()).isEmpty();
+    }
 }

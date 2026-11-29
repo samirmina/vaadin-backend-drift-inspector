@@ -273,14 +273,7 @@ public class DriftConsolidatedConfig {
                 McpToolsConfig::coverageGateFromArgs);
     }
 
-    private static String toJson(Object obj) {
-        try {
-            return new com.fasterxml.jackson.databind.ObjectMapper()
-                    .writerWithDefaultPrettyPrinter().writeValueAsString(obj);
-        } catch (Exception e) {
-            return "{\"error\": \"" + e.getMessage() + "\"}";
-        }
-    }
+    private static String toJson(Object obj) { return McpToolsConfig.serialize(obj); }
 
     private static String summary(com.backendmcp.model.DriftReport report) {
         StringBuilder sb = new StringBuilder();

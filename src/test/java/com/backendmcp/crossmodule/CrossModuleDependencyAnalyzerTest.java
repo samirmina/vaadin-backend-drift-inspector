@@ -4,10 +4,10 @@ import com.backendmcp.platform.TargetProject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -200,5 +200,76 @@ class CrossModuleDependencyAnalyzerTest {
         for (Double d : report.metrics().instability().values()) {
             assertNotNull(d);
         }
+    }
+
+    @Test
+    void privateGraphAndCycleMethods_areCoveredDeterministically(@TempDir Path root) throws Exception {
+        Files.writeString(root.resolve("pom.xml"),
+                "<project><modelVersion>4.0.0</modelVersion><artifactId>p</artifactId><version>1</version></project>");
+        TargetProject project = TargetProject.discover(root).orElseThrow();
+        CrossModuleDependencyAnalyzer analyzer = new CrossModuleDependencyAnalyzer(root);
+
+        Class<?> cls = CrossModuleDependencyAnalyzer.class;
+        Class<?> interGraphClass = Class.forName("com.backendmcp.crossmodule.CrossModuleDependencyAnalyzer$InterModuleGraph");
+        Class<?> moduleMetricsClass = Class.forName("com.backendmcp.crossmodule.CrossModuleDependencyAnalyzer$ModuleMetrics");
+        Class<?> moduleAnalysisClass = Class.forName("com.backendmcp.crossmodule.CrossModuleDependencyAnalyzer$ModuleAnalysis");
+
+        Object graph = interGraphClass.getDeclaredConstructor(Map.class, Map.class)
+                .newInstance(new HashMap<>(Map.of("a", List.of("b"), "b", List.of("a"), "c", List.of())),
+                        new HashMap<>(Map.of("b", List.of("a"), "a", List.of("b"), "c", List.of())));
+
+        Method dfs = cls.getDeclaredMethod("dfsModuleCycles", String.class, Map.class, Set.class, Set.class, List.class, Map.class);
+        dfs.setAccessible(true);
+        Map<String, List<String>> adj = new HashMap<>(Map.of("a", List.of("b"), "b", List.of("a"), "c", List.of()));
+        Map<String, List<String>> cycles = new HashMap<>();
+        Set<String> visited = new HashSet<>();
+        Set<String> inStack = new HashSet<>();
+        List<String> path = new ArrayList<>();
+        dfs.invoke(analyzer, "a", adj, visited, inStack, path, cycles);
+        if (!visited.contains("c")) {
+            dfs.invoke(analyzer, "c", adj, visited, inStack, path, cycles);
+        }
+        assertFalse(cycles.isEmpty());
+        assertTrue(cycles.values().stream().anyMatch(cyc -> cyc.contains("a") && cyc.contains("b")));
+        assertTrue(visited.containsAll(Set.of("a","b","c")));
+        assertTrue(inStack.isEmpty());
+        assertTrue(path.isEmpty());
+
+        Method detect = cls.getDeclaredMethod("detectModuleCycles", interGraphClass);
+        detect.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        Map<String, List<String>> detected = (Map<String, List<String>>) detect.invoke(analyzer, graph);
+        assertFalse(detected.isEmpty());
+
+        Method calc = cls.getDeclaredMethod("calculateModuleMetrics", Map.class, interGraphClass);
+        calc.setAccessible(true);
+        Object emptyAnalysis = moduleAnalysisClass.getDeclaredConstructor(String.class, String.class, List.class, List.class, List.class, List.class, Map.class, Map.class)
+                .newInstance("a", root.toString(), List.of(), List.of(), List.of(), List.of(), Map.of(), Map.of());
+        Object emptyAnalysisB = moduleAnalysisClass.getDeclaredConstructor(String.class, String.class, List.class, List.class, List.class, List.class, Map.class, Map.class)
+                .newInstance("b", root.toString(), List.of(), List.of(), List.of(), List.of(), Map.of(), Map.of());
+        Object emptyAnalysisC = moduleAnalysisClass.getDeclaredConstructor(String.class, String.class, List.class, List.class, List.class, List.class, Map.class, Map.class)
+                .newInstance("c", root.toString(), List.of(), List.of(), List.of(), List.of(), Map.of(), Map.of());
+        Map<String, Object> analyses = new HashMap<>();
+        analyses.put("a", emptyAnalysis);
+        analyses.put("b", emptyAnalysisB);
+        analyses.put("c", emptyAnalysisC);
+        Object metrics = calc.invoke(analyzer, analyses, graph);
+        @SuppressWarnings("unchecked")
+        Map<String, Integer> ca = (Map<String, Integer>) moduleMetricsClass.getMethod("afferentCoupling").invoke(metrics);
+        @SuppressWarnings("unchecked")
+        Map<String, Integer> ce = (Map<String, Integer>) moduleMetricsClass.getMethod("efferentCoupling").invoke(metrics);
+        @SuppressWarnings("unchecked")
+        Map<String, Double> instability = (Map<String, Double>) moduleMetricsClass.getMethod("instability").invoke(metrics);
+        assertEquals(1, ca.get("a"));
+        assertEquals(1, ce.get("a"));
+        assertEquals(0.5d, instability.get("a"), 0.0001);
+        assertEquals(0, ca.get("c"));
+        assertEquals(0, ce.get("c"));
+        assertEquals(0.0d, instability.get("c"), 0.0001);
+
+        Method findModule = cls.getDeclaredMethod("findModuleForClass", String.class, List.class);
+        findModule.setAccessible(true);
+        Object found = findModule.invoke(analyzer, "p.SomeMissing", project.allProjects());
+        assertTrue(found == null || found instanceof String);
     }
 }

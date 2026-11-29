@@ -78,4 +78,34 @@ class OpenApiGeneratorTest {
         assertNotNull(result);
         assertNotNull(result.errors);
     }
+
+    @Test
+    void generateWithSyntheticControllerWritesSpec(@TempDir Path root) throws Exception {
+        Path backendRoot = root.resolve("backend/src/main/java");
+        Files.createDirectories(backendRoot.resolve("com/example/api"));
+        Files.writeString(backendRoot.resolve("com/example/api/UserController.java"), """
+                package com.example.api;
+                import org.springframework.web.bind.annotation.*;
+                @RestController
+                @RequestMapping("/users")
+                public class UserController {
+                    @GetMapping("/{id}")
+                    public String get(@PathVariable String id){ return id; }
+                    @PostMapping
+                    public Integer create(@RequestBody String body){ return 1; }
+                }
+                """);
+        Path out = root.resolve("openapi.yaml");
+        OpenApiGenerator.GenerationResult result = OpenApiGenerator.generate(backendRoot, out);
+        assertTrue(result.success, String.valueOf(result.errors));
+        assertTrue(result.errors.isEmpty());
+        assertTrue(result.endpointCount >= 2);
+        assertEquals(out.toString(), result.outputFile);
+        String yaml = Files.readString(out);
+        assertTrue(yaml.contains("openapi: 3.0.3"));
+        assertTrue(yaml.contains("title: Auto-generated API"));
+        assertTrue(yaml.contains("/users"));
+        assertTrue(yaml.contains("responses:"));
+        assertTrue(yaml.contains("components:"));
+    }
 }

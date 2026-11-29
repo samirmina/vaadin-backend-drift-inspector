@@ -57,4 +57,26 @@ class BenchmarkAnalyzerTest {
         assertEquals(0L, timing.avgMs);
         assertEquals(0L, timing.totalMs);
     }
+
+    @Test
+    void benchmarkResultAccessors() {
+        BenchmarkAnalyzer.AnalyzerTiming t = new BenchmarkAnalyzer.AnalyzerTiming("a", 3, java.util.List.of(10L,20L,30L));
+        assertEquals("a", t.analyzer);
+        assertEquals(3, t.iterations);
+        assertEquals(10L, t.minMs);
+        assertEquals(30L, t.maxMs);
+        assertEquals(20L, t.avgMs);
+        assertEquals(60L, t.totalMs);
+        BenchmarkAnalyzer.AnalyzerTiming boundaries = new BenchmarkAnalyzer.AnalyzerTiming("b", 4, java.util.List.of(5L,5L,10L,1L));
+        assertEquals(1L, boundaries.minMs);
+        assertEquals(10L, boundaries.maxMs);
+        assertEquals(5L, boundaries.avgMs);
+        BenchmarkAnalyzer.BenchmarkResult r = new BenchmarkAnalyzer.BenchmarkResult(100L, java.util.List.of(t));
+        assertEquals(100L, r.totalDurationMs);
+        assertEquals(1, r.analyzerResults.size());
+        assertSame(t, r.analyzerResults.get(0));
+        assertEquals("a", t.toMap().get("analyzer"));
+        assertEquals(100L, r.toMap().get("totalDurationMs"));
+    }
+
 }

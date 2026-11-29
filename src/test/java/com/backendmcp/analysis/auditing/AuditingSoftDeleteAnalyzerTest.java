@@ -100,4 +100,119 @@ class AuditingSoftDeleteAnalyzerTest {
         assertFalse(r.hasHigh());
         assertTrue(r.toSummary().contains("R"));
     }
+
+    @Test
+    void ignoresNonJavaAndDirectories(@TempDir Path root) throws Exception {
+        Files.createDirectories(root.resolve("src/Fake.java"));
+        Files.writeString(root.resolve("src/readme.txt"), "@Entity @EnableJpaAuditing AuditorAware @CreatedDate @LastModifiedDate @CreatedBy @LastModifiedBy @SQLDelete @Where createdDate");
+        Files.writeString(root.resolve("src/script.js"), "@Entity class E{}");
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteAnalysisResult r = new AuditingSoftDeleteAnalyzer().analyze(root);
+        assertEquals(0, r.entityCount());
+        assertEquals(0, r.totalFindings());
+        assertFalse(r.hasEnableJpaAuditing());
+        assertFalse(r.hasAuditorAware());
+    }
+
+    @Test
+    void missingEnableJpaAuditingBoundary(@TempDir Path root) throws Exception {
+        Path src = root.resolve("src");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("E.java"), "@Entity class E { java.time.Instant createdDate; java.time.Instant lastModifiedDate; @CreatedBy String c; @LastModifiedBy String m; @SQLDelete String s; @Where String w; }");
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteAnalysisResult r = new AuditingSoftDeleteAnalyzer().analyze(root);
+        assertEquals(1, r.entityCount());
+        assertFalse(r.hasEnableJpaAuditing());
+        assertTrue(r.findings().stream().anyMatch(f -> "MISSING_ENABLE_JPA_AUDITING".equals(f.ruleId()) && "High".equals(f.severity())));
+
+        Path src2 = root.resolve("src2");
+        Files.createDirectories(src2);
+        Files.writeString(src2.resolve("Cfg.java"), "@EnableJpaAuditing class Cfg{}");
+        Files.writeString(src2.resolve("E.java"), "@Entity class E { java.time.Instant createdDate; java.time.Instant lastModifiedDate; @CreatedBy String c; @LastModifiedBy String m; @SQLDelete String s; @Where String w; }");
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteAnalysisResult r2 = new AuditingSoftDeleteAnalyzer().analyze(src2);
+        assertTrue(r2.hasEnableJpaAuditing());
+        assertTrue(r2.findings().stream().noneMatch(f -> "MISSING_ENABLE_JPA_AUDITING".equals(f.ruleId())));
+    }
+
+    @Test
+    void missingAuditorAwareBoundary(@TempDir Path root) throws Exception {
+        Path src = root.resolve("src");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("Cfg.java"), "@EnableJpaAuditing class Cfg{}");
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteAnalysisResult r = new AuditingSoftDeleteAnalyzer().analyze(root);
+        assertTrue(r.hasEnableJpaAuditing());
+        assertFalse(r.hasAuditorAware());
+        assertTrue(r.findings().stream().anyMatch(f -> "MISSING_AUDITOR_AWARE".equals(f.ruleId()) && "Medium".equals(f.severity())));
+
+        Path src2 = root.resolve("src2");
+        Files.createDirectories(src2);
+        Files.writeString(src2.resolve("Cfg.java"), "@EnableJpaAuditing class Cfg implements AuditorAware<String>{}");
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteAnalysisResult r2 = new AuditingSoftDeleteAnalyzer().analyze(src2);
+        assertTrue(r2.hasAuditorAware());
+        assertTrue(r2.findings().stream().noneMatch(f -> "MISSING_AUDITOR_AWARE".equals(f.ruleId())));
+    }
+
+    @Test
+    void auditDateByAndSoftDeleteBoundaries(@TempDir Path root) throws Exception {
+        Path src = root.resolve("src");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("E.java"), "@Entity class E { createdDate x; @CreatedBy c; @SQLDelete d; }");
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteAnalysisResult r = new AuditingSoftDeleteAnalyzer().analyze(root);
+        assertEquals(1, r.entityCount());
+        assertEquals(1, r.entitiesWithoutAuditDateCount());
+        assertEquals(1, r.entitiesWithoutAuditByCount());
+        assertEquals(0, r.entitiesWithoutSoftDeleteCount());
+        assertTrue(r.findings().stream().anyMatch(f -> "ENTITY_WITHOUT_AUDIT_DATE".equals(f.ruleId())));
+        assertTrue(r.findings().stream().anyMatch(f -> "ENTITY_WITHOUT_AUDIT_BY".equals(f.ruleId())));
+        assertTrue(r.findings().stream().noneMatch(f -> "ENTITY_WITHOUT_SOFT_DELETE".equals(f.ruleId())));
+
+        Path src2 = root.resolve("src2");
+        Files.createDirectories(src2);
+        Files.writeString(src2.resolve("E.java"), "@Entity class E { createdDate a; lastModifiedDate b; @CreatedBy c; @LastModifiedBy d; @Where w; }");
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteAnalysisResult r2 = new AuditingSoftDeleteAnalyzer().analyze(src2);
+        assertEquals(0, r2.entitiesWithoutAuditDateCount());
+        assertEquals(0, r2.entitiesWithoutAuditByCount());
+        assertEquals(0, r2.entitiesWithoutSoftDeleteCount());
+        assertTrue(r2.findings().stream().noneMatch(f -> "ENTITY_WITHOUT_AUDIT_DATE".equals(f.ruleId())));
+        assertTrue(r2.findings().stream().noneMatch(f -> "ENTITY_WITHOUT_AUDIT_BY".equals(f.ruleId())));
+        assertTrue(r2.findings().stream().noneMatch(f -> "ENTITY_WITHOUT_SOFT_DELETE".equals(f.ruleId())));
+    }
+
+    @Test
+    void findingAndResultAccessorsFull() {
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteFinding f = new AuditingSoftDeleteAnalyzer.AuditingSoftDeleteFinding("R","High","fp","d","rec");
+        assertEquals("R", f.ruleId());
+        assertEquals("High", f.severity());
+        assertEquals("fp", f.filePath());
+        assertEquals("d", f.description());
+        assertEquals("rec", f.recommendation());
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteFinding crit = new AuditingSoftDeleteAnalyzer.AuditingSoftDeleteFinding("C","Critical","fp","d","rec");
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteFinding med = new AuditingSoftDeleteAnalyzer.AuditingSoftDeleteFinding("M","Medium","fp","d","rec");
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteFinding low = new AuditingSoftDeleteAnalyzer.AuditingSoftDeleteFinding("L","Low","fp","d","rec");
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteAnalysisResult r = new AuditingSoftDeleteAnalyzer.AuditingSoftDeleteAnalysisResult(
+                java.util.List.of(f,crit,med,low),1,2,3,4,true,true);
+        assertEquals(4, r.totalFindings());
+        assertEquals(1, r.criticalCount());
+        assertEquals(1, r.highCount());
+        assertEquals(1, r.mediumCount());
+        assertEquals(1, r.lowCount());
+        assertEquals(1, r.entityCount());
+        assertEquals(2, r.entitiesWithoutAuditDateCount());
+        assertEquals(3, r.entitiesWithoutAuditByCount());
+        assertEquals(4, r.entitiesWithoutSoftDeleteCount());
+        assertTrue(r.hasEnableJpaAuditing());
+        assertTrue(r.hasAuditorAware());
+        assertTrue(r.hasCritical());
+        assertTrue(r.hasHigh());
+        String s = r.toSummary();
+        assertTrue(s.contains("  Critical: 1"));
+        assertTrue(s.contains("  High: 1"));
+        assertTrue(s.contains("  Medium: 1"));
+        assertTrue(s.contains("  Low: 1"));
+        AuditingSoftDeleteAnalyzer.AuditingSoftDeleteAnalysisResult empty = new AuditingSoftDeleteAnalyzer.AuditingSoftDeleteAnalysisResult(
+                java.util.List.of(),0,0,0,0,false,false);
+        assertFalse(empty.hasCritical());
+        assertFalse(empty.hasHigh());
+        assertFalse(empty.hasEnableJpaAuditing());
+        assertFalse(empty.hasAuditorAware());
+    }
+
 }

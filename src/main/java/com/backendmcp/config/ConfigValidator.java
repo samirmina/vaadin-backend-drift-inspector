@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +19,7 @@ import java.util.Map;
  * before analysis runs, catching misconfigurations early.
  */
 public final class ConfigValidator {
+    private static final Logger log = LoggerFactory.getLogger(ConfigValidator.class);
 
     private ConfigValidator() {}
 
@@ -139,7 +142,7 @@ public final class ConfigValidator {
         Path configFile = args.length > 1 ? Path.of(args[1]) : null;
         ValidationResult result = validate(projectRoot, configFile);
         ObjectMapper mapper = new ObjectMapper();
-        System.out.println(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(result.toMap()));
+        log.info("{}", mapper.writerWithDefaultPrettyPrinter().writeValueAsString(result.toMap()));
         System.exit(result.valid ? 0 : 1);
     }
 }

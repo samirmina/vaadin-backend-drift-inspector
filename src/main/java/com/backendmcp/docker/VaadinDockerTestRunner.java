@@ -2,6 +2,9 @@ package com.backendmcp.docker;
 
 import com.backendmcp.platform.TargetProject;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -17,6 +20,7 @@ import java.util.concurrent.*;
  * Manages Docker Compose lifecycle and runs Playwright tests against Vaadin views.
  */
 public class VaadinDockerTestRunner {
+    private static final Logger log = LoggerFactory.getLogger(VaadinDockerTestRunner.class);
 
     private final TargetProject project;
     private final DockerConfig config;
@@ -36,48 +40,48 @@ public class VaadinDockerTestRunner {
      * Starts the Docker Compose test environment.
      */
     public boolean startEnvironment() throws IOException, InterruptedException {
-        System.out.println("[VaadinDockerTestRunner] Starting Docker test environment...");
+        log.info("[VaadinDockerTestRunner] Starting Docker test environment...");
         
         Path composeFile = project.root().resolve("docker/docker-compose.test.yml");
         if (!Files.exists(composeFile)) {
-            System.err.println("[VaadinDockerTestRunner] Docker Compose file not found: " + composeFile);
+            log.warn("[VaadinDockerTestRunner] Docker Compose file not found: " + composeFile);
             return false;
         }
 
         // Build images
-        System.out.println("[VaadinDockerTestRunner] Building Docker images...");
+        log.info("[VaadinDockerTestRunner] Building Docker images...");
         ProcessBuilder buildPb = new ProcessBuilder(
             "docker", "compose", "-f", composeFile.toString(), "build"
         );
         buildPb.directory(project.root().toFile());
         buildPb.redirectErrorStream(true);
-        Process buildProcess = buildPb.start();
+        Process buildProcess = startProcess(buildPb);
         captureOutput(buildProcess);
         int buildExit = buildProcess.waitFor();
         
         if (buildExit != 0) {
-            System.err.println("[VaadinDockerTestRunner] Docker build failed");
+            log.warn("[VaadinDockerTestRunner] Docker build failed");
             return false;
         }
-        System.out.println("[VaadinDockerTestRunner] Build successful");
+        log.info("[VaadinDockerTestRunner] Build successful");
 
         // Start services
-        System.out.println("[VaadinDockerTestRunner] Starting services...");
+        log.info("[VaadinDockerTestRunner] Starting services...");
         ProcessBuilder upPb = new ProcessBuilder(
             "docker", "compose", "-f", composeFile.toString(), "up", "-d"
         );
         upPb.directory(project.root().toFile());
         upPb.redirectErrorStream(true);
-        composeProcess = upPb.start();
+        composeProcess = startProcess(upPb);
         captureOutput(composeProcess);
         int upExit = composeProcess.waitFor();
         
         if (upExit != 0) {
-            System.err.println("[VaadinDockerTestRunner] Docker compose up failed");
+            log.warn("[VaadinDockerTestRunner] Docker compose up failed");
             return false;
         }
         
-        System.out.println("[VaadinDockerTestRunner] Services started");
+        log.info("[VaadinDockerTestRunner] Services started");
         return true;
     }
 
@@ -85,7 +89,7 @@ public class VaadinDockerTestRunner {
      * Waits for all services to be healthy.
      */
     public boolean waitForHealthy(Duration timeout) throws InterruptedException {
-        System.out.println("[VaadinDockerTestRunner] Waiting for services to be healthy...");
+        log.info("[VaadinDockerTestRunner] Waiting for services to be healthy...");
         
         Instant deadline = Instant.now().plus(timeout);
         Map<String, Boolean> serviceHealth = new HashMap<>();
@@ -97,7 +101,7 @@ public class VaadinDockerTestRunner {
             
             boolean allHealthy = currentHealth.values().stream().allMatch(v -> v);
             if (allHealthy) {
-                System.out.println("[VaadinDockerTestRunner] All services healthy");
+                log.info("[VaadinDockerTestRunner] All services healthy");
                 return true;
             }
             
@@ -106,16 +110,18 @@ public class VaadinDockerTestRunner {
                 .map(e -> e.getKey() + "=" + (e.getValue() ? "healthy" : "unhealthy"))
                 .reduce((a, b) -> a + ", " + b)
                 .orElse("unknown");
-            System.out.println("[VaadinDockerTestRunner] Service health: " + status);
+            log.info("[VaadinDockerTestRunner] Service health: " + status);
             
-            Thread.sleep(5000);
+            long remainingMs = Duration.between(Instant.now(), deadline).toMillis();
+            if (remainingMs <= 0) break;
+            Thread.sleep(Math.min(5000L, remainingMs));
         }
         
-        System.err.println("[VaadinDockerTestRunner] Timeout waiting for services to be healthy");
+        log.warn("[VaadinDockerTestRunner] Timeout waiting for services to be healthy");
         return false;
     }
 
-    private Map<String, Boolean> checkServiceHealth() {
+    protected Map<String, Boolean> checkServiceHealth() {
         Map<String, Boolean> health = new HashMap<>();
         
         try {
@@ -124,7 +130,7 @@ public class VaadinDockerTestRunner {
                 project.root().resolve("docker/docker-compose.test.yml").toString(),
                 "exec", "-T", "postgres", "pg_isready", "-U", "test_user", "-d", "vaadin_test");
             pgPb.directory(project.root().toFile());
-            Process pgProcess = pgPb.start();
+            Process pgProcess = startProcess(pgPb);
             pgProcess.waitFor(5, TimeUnit.SECONDS);
             health.put("postgres", pgProcess.exitValue() == 0);
         } catch (Exception e) {
@@ -137,7 +143,7 @@ public class VaadinDockerTestRunner {
                 project.root().resolve("docker/docker-compose.test.yml").toString(),
                 "exec", "-T", "spring-boot-app", "curl", "-f", "-s", "http://localhost:8080/health");
             sbPb.directory(project.root().toFile());
-            Process sbProcess = sbPb.start();
+            Process sbProcess = startProcess(sbPb);
             sbProcess.waitFor(5, TimeUnit.SECONDS);
             health.put("spring-boot-app", sbProcess.exitValue() == 0);
         } catch (Exception e) {
@@ -151,7 +157,7 @@ public class VaadinDockerTestRunner {
      * Runs Vaadin Playwright tests.
      */
     public TestRunResult runVaadinTests() throws IOException, InterruptedException {
-        System.out.println("[VaadinDockerTestRunner] Running Vaadin Playwright tests...");
+        log.info("[VaadinDockerTestRunner] Running Vaadin Playwright tests...");
         
         ProcessBuilder pb = new ProcessBuilder(
             "docker", "compose", "-f", 
@@ -160,7 +166,7 @@ public class VaadinDockerTestRunner {
         );
         pb.directory(project.root().toFile());
         pb.redirectErrorStream(true);
-        Process testProcess = pb.start();
+        Process testProcess = startProcess(pb);
         captureOutput(testProcess);
         
         int exitCode = testProcess.waitFor();
@@ -205,19 +211,23 @@ public class VaadinDockerTestRunner {
      */
     public void stopEnvironment() {
         if (composeProcess != null && composeProcess.isAlive()) {
-            System.out.println("[VaadinDockerTestRunner] Stopping environment...");
+            log.info("[VaadinDockerTestRunner] Stopping environment...");
             try {
                 Path composeFile = project.root().resolve("docker/docker-compose.test.yml");
                 ProcessBuilder downPb = new ProcessBuilder(
                     "docker", "compose", "-f", composeFile.toString(), "down", "-v"
                 );
                 downPb.directory(project.root().toFile());
-                Process downProcess = downPb.start();
+                Process downProcess = startProcess(downPb);
                 downProcess.waitFor(60, TimeUnit.SECONDS);
             } catch (Exception e) {
-                System.err.println("[VaadinDockerTestRunner] Error stopping environment: " + e.getMessage());
+                log.warn("[VaadinDockerTestRunner] Error stopping environment: " + e.getMessage());
             }
         }
+    }
+
+    protected Process startProcess(ProcessBuilder pb) throws IOException {
+        return pb.start();
     }
 
     private void captureOutput(Process process) {
@@ -226,7 +236,7 @@ public class VaadinDockerTestRunner {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     logs.add(line);
-                    System.out.println("[Docker] " + line);
+                    log.debug("[Docker] {}", line);
                 }
             } catch (IOException e) {
                 // Ignore

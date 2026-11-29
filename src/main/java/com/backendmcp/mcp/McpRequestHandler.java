@@ -71,6 +71,7 @@ public class McpRequestHandler {
         try {
             request = objectMapper.readTree(json);
         } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(McpRequestHandler.class).warn("[MCP] parse_error={}", e.getClass().getSimpleName());
             return objectMapper.writeValueAsString(errorResponse(null, -32700, "Parse error"));
         }
         ObjectNode response = handleRequest(request);
@@ -88,6 +89,9 @@ public class McpRequestHandler {
         JsonNode idNode = request.get("id");
         if (!request.has("method") || request.get("method") == null || request.get("method").isNull() || !request.get("method").isTextual()) {
             return errorResponse(idNode, -32600, "Invalid Request: missing method");
+        }
+        if (request.has("params") && request.get("params") != null && !request.get("params").isNull() && !request.get("params").isObject()) {
+            return errorResponse(idNode, -32602, "Invalid params: expected object");
         }
 
         String method = request.get("method").asText();
@@ -153,15 +157,27 @@ public class McpRequestHandler {
             ObjectNode tool = objectMapper.createObjectNode();
             tool.put("name", def.name());
             tool.put("description", def.description());
+            JsonNode schemaNode = objectMapper.createObjectNode().put("type", "object");
             if (def.inputSchema() != null && !def.inputSchema().isBlank()) {
                 try {
-                    tool.set("inputSchema", objectMapper.readTree(def.inputSchema()));
+                    JsonNode parsed = objectMapper.readTree(def.inputSchema());
+                    if (parsed != null && parsed.isObject()) {
+                        schemaNode = parsed;
+                    }
                 } catch (Exception ignored) {
-                    tool.put("inputSchema", objectMapper.createObjectNode());
+                    // fall back to empty object schema below
                 }
-            } else {
-                tool.put("inputSchema", objectMapper.createObjectNode());
             }
+            if (schemaNode.isObject()) {
+                ObjectNode schemaObj = (ObjectNode) schemaNode;
+                if (!schemaObj.has("type")) {
+                    schemaObj.put("type", "object");
+                }
+                if (!schemaObj.has("properties")) {
+                    schemaObj.set("properties", objectMapper.createObjectNode());
+                }
+            }
+            tool.set("inputSchema", schemaNode);
             tools.add(tool);
         }
         ObjectNode result = objectMapper.createObjectNode();

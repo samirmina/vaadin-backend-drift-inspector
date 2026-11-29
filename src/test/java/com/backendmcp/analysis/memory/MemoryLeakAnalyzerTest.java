@@ -77,4 +77,61 @@ class MemoryLeakAnalyzerTest {
         assertEquals("d", f.description());
         assertEquals("rec", f.recommendation());
     }
+
+    @Test
+    void resultCountsCriticalAndSummaryBranches() {
+        MemoryLeakAnalyzer.MemoryLeakFinding critical = new MemoryLeakAnalyzer.MemoryLeakFinding("C", "Critical", "f", "d", "r");
+        MemoryLeakAnalyzer.MemoryLeakFinding high = new MemoryLeakAnalyzer.MemoryLeakFinding("H", "High", "f", "d", "r");
+        MemoryLeakAnalyzer.MemoryLeakFinding medium = new MemoryLeakAnalyzer.MemoryLeakFinding("M", "Medium", "f", "d", "r");
+        MemoryLeakAnalyzer.MemoryLeakFinding low = new MemoryLeakAnalyzer.MemoryLeakFinding("L", "Low", "f", "d", "r");
+        MemoryLeakAnalyzer.MemoryLeakAnalysisResult r = new MemoryLeakAnalyzer.MemoryLeakAnalysisResult(
+                java.util.List.of(critical, high, medium, low), 1, 2, 3, 4, 5);
+        assertEquals(4, r.totalFindings());
+        assertEquals(1, r.criticalCount());
+        assertEquals(1, r.highCount());
+        assertEquals(1, r.mediumCount());
+        assertEquals(1, r.lowCount());
+        assertTrue(r.hasCritical());
+        assertTrue(r.hasHigh());
+        assertEquals(1, r.threadLocalCount());
+        assertEquals(2, r.staticCollectionCount());
+        assertEquals(3, r.unclosedResourceCount());
+        assertEquals(4, r.anonymousInnerClassCount());
+        assertEquals(5, r.sessionScopeCount());
+        String summary = r.toSummary();
+        assertTrue(summary.contains("Critical: 1"));
+        assertTrue(summary.contains("[Critical]"));
+    }
+
+    @Test
+    void resultWithoutCriticalOrHighHasFalseFlags() {
+        MemoryLeakAnalyzer.MemoryLeakAnalysisResult r = new MemoryLeakAnalyzer.MemoryLeakAnalysisResult(
+                java.util.List.of(new MemoryLeakAnalyzer.MemoryLeakFinding("M", "Medium", "f", "d", "r")), 0, 0, 0, 0, 0);
+        assertFalse(r.hasCritical());
+        assertFalse(r.hasHigh());
+        assertEquals(0, r.criticalCount());
+        assertEquals(0, r.highCount());
+    }
+
+    @Test
+    void ignoresNonJavaAndDirectoriesAndBoundaries(@TempDir Path root) throws Exception {
+        Files.createDirectories(root.resolve("src/Fake.java"));
+        Files.writeString(root.resolve("src/readme.txt"), "ThreadLocal static ArrayList new FileInputStream( @SessionAttribute");
+        MemoryLeakAnalyzer.MemoryLeakAnalysisResult r = new MemoryLeakAnalyzer().analyze(root);
+        assertEquals(0, r.totalFindings());
+        assertEquals(0, r.threadLocalCount());
+
+        Path src = root.resolve("src2");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("A.java"), "class A { ThreadLocal t; static HashMap m; void x() throws Exception { new FileOutputStream(\"f\"); } @SessionAttributes class B{} }");
+        MemoryLeakAnalyzer.MemoryLeakAnalysisResult r2 = new MemoryLeakAnalyzer().analyze(src);
+        assertEquals(1, r2.threadLocalCount());
+        assertEquals(1, r2.staticCollectionCount());
+        assertEquals(1, r2.unclosedResourceCount());
+        assertEquals(1, r2.sessionScopeCount());
+        assertTrue(r2.findings().stream().anyMatch(f -> "THREAD_LOCAL_USAGE".equals(f.ruleId())));
+        assertTrue(r2.findings().stream().anyMatch(f -> "STATIC_COLLECTION".equals(f.ruleId())));
+        assertTrue(r2.findings().stream().anyMatch(f -> "UNCLOSED_RESOURCE".equals(f.ruleId())));
+        assertTrue(r2.findings().stream().anyMatch(f -> "SESSION_SCOPE_OBJECTS".equals(f.ruleId())));
+    }
 }

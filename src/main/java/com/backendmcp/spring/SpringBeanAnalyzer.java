@@ -22,12 +22,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Analyzes Spring Boot projects for beans, endpoints, and circular dependencies.
  * Extends BackendAnalyzer to reuse JavaParser infrastructure.
  */
 public class SpringBeanAnalyzer extends BackendAnalyzer {
+
+    private static final Logger log = LoggerFactory.getLogger(SpringBeanAnalyzer.class);
 
     private final JavaParser parser;
     private final AnalysisCache cache;
@@ -60,11 +64,11 @@ public class SpringBeanAnalyzer extends BackendAnalyzer {
         SpringBeanAnalysis cached = activeCacheRef.get(cacheKey + "|deps=" + includeDependencies + "|cycles=" + includeCycles, 
             AnalysisCache.computeProjectHashes(projectRoot, ".java", ".yml", ".yaml", ".xml"), SpringBeanAnalysis.class);
         if (cached != null) {
-            System.out.println("[SpringBeanAnalyzer] Cache hit for " + projectRoot);
+            log.debug("[SpringBeanAnalyzer] Cache hit for {}", projectRoot);
             return cached;
         }
 
-        System.out.println("[SpringBeanAnalyzer] Cache miss for " + projectRoot + ", analyzing...");
+        log.debug("[SpringBeanAnalyzer] Cache miss for {}, analyzing...", projectRoot);
         BackendModel model = analyze(projectRoot);
         
         List<SpringBean> beans = extractSpringBeans(model, projectRoot, includeDependencies);

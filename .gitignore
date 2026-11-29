@@ -60,3 +60,22 @@ drift-inspector.yaml
 
 # Local analysis cache
 .analysis-cache/
+*.generated.deleted
+# Generated/root artifacts
+.generated-artifacts/
+/MainController.java
+/UserController.java
+/UserFormController.java
+/details.md
+/component/
+/entity/
+/layout/
+/layout.deleted*/
+/*.generated.deleted
+/META-INF.deleted/
+/META-INF.extracted.deleted/
+/repository/
+/responsive.deleted*/
+/theme.deleted*/
+/*.deleted
+/*.quarantined

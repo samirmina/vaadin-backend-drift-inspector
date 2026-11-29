@@ -13,8 +13,15 @@
 ./mvnw -B -DskipTests package
 # or: mvn -B -DskipTests package
 
-# Run MCP stdio server (default and supported runtime)
+# Run MCP stdio server (default local runtime)
 java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar
+
+# Local profile
+java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar --spring.profiles.active=local
+
+# Hardened local/isolated HTTP+stdio profile (no deployment platform assumptions)
+MCP_AUTH_ENABLED=true MCP_AUTH_BEARER_TOKEN=change-me \
+  java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar --spring.profiles.active=production
 ```
 
 ## MCP Integration (stdio)
@@ -36,7 +43,7 @@ Configure an MCP client (e.g. Kilo / Claude Desktop style stdio config):
 - **Tools:** 94 `ToolCallback` tool beans in `src/main/java/com/backendmcp/mcp` (94 distinct tool names registered via `tool(...)`/definitions), covering drift, Vaadin/backend analysis, security, architecture, dataflow, OpenAPI, pipelines, dependencies, generation, verification, platform/build/test, cache/config/trace, and related analysis domains.
 - **Resources:** template resources for drift/security/openapi/navigation/user-flow/capability/dataflow/project/module views (`mcp/resources/ResourcesConfig`).
 - **Prompts:** `analyze-drift`, `security-review`, `openapi-drift-review`, `architecture-review`, `dead-code-scan` (`mcp/prompts/PromptsConfig`).
-- **Transports/config:** `mcp.transport=stdio` by default; HTTP/SSE controller scaffolding exists (`/mcp`, `/mcp/sse`) but stdio is the verified Kilo startup path.
+- **Transports/config:** `mcp.transport=stdio` by default; HTTP/SSE endpoints exist (`/mcp`, `/mcp/sse`). See `docs/mcp-contract.md` and `docs/security-operations.md`.
 
 > **Note:** Previous README revisions described a picocli `--cli` mode and CLI flags; that interface is **not implemented/wired** in the current runtime. Use MCP tools/resources/prompts over stdio for analysis workflows.
 
@@ -54,14 +61,21 @@ Configure an MCP client (e.g. Kilo / Claude Desktop style stdio config):
 
 ```bash
 # Compile + tests
-./mvnw -B test
-# or: mvn -B test
+./mvnw -B -ntp test
 
 # Package runnable jar
-./mvnw -B -DskipTests package
+./mvnw -B -ntp -DskipTests package
+
+# Targeted MCP contract smoke (fast validation)
+./mvnw -B -ntp -Dtest='McpContractSmokeTest' test
 ```
 
-Latest verified local run in this workspace (2026-11-19): **1717 tests, 0 failures, 0 errors, 0 skipped** (`BUILD SUCCESS`, `mvn -B -ntp test`). Phase A (Option A) replaced the 6 skipped legacy `VaadinViewPlaywrightTest` browser/UI cases with deterministic HTTP/MCP contract tests aligned to the analysis server (`McpAnalysisServerHttpContractTest`: `/health`, `/health/ready`, `/mcp` JSON-RPC initialize/tools-list/notifications, `/drift` contract, SSE) without browser/UI/external app prerequisites. Phase B aligned `/health/ready` metadata to report dynamic registered tool count and MCP protocol `2024-11-05` from the handler; Docker test assets were re-scoped to HTTP/MCP contract smoke. JaCoCo report generated in this run; `jacoco:check@verify-coverage` still reports pre-existing package coverage-gate violations (see `CHANGELOG.md`).
+**Verified evidence (2026-11-28, this workspace):**
+- `./mvnw -q -DskipTests compile` — PASS.
+- `McpContractSmokeTest` — 4 tests, 0 failures, 0 errors.
+- Existing `target/surefire-reports` snapshot in workspace (not rerun this turn): **394 report files, 2986 tests, 0 failures, 0 errors, 0 skipped**. Treat as historical workspace evidence; rerun `mvn -B -ntp test` for a fresh full-suite claim.
+- JaCoCo XML report currently present but empty (`target/site/jacoco/jacoco.xml`, 0 bytes) — **Not measured**. Do not cite coverage percentages until regenerated from a real test+report run.
+- MCP tool registration count: **94** distinct `McpToolsConfig.tool(...)` names in `src/main/java/com/backendmcp/mcp` (code-verified 2026-11-28).
 
 ## Kilo Startup Verification (smoke test)
 
@@ -73,6 +87,12 @@ printf '%s\n' \
   '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
 | java -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar
 ```
+
+## Documentation
+
+- `docs/mcp-contract.md` — transport/auth/profile/error contract
+- `docs/security-operations.md` — secrets, gitleaks, OWASP reproducibility
+- `docs/pit-comparable-evidence.md` — mutation evidence protocol
 
 ## Notes
 

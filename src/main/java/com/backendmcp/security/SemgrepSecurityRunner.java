@@ -6,7 +6,12 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.HashMap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public class SemgrepSecurityRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(SemgrepSecurityRunner.class);
 
     public static final String[] SECURITY_RULESETS = {
         "spring.security",
@@ -55,7 +60,7 @@ public class SemgrepSecurityRunner {
         try {
             runAndCheckCritical(projectRoot);
         } catch (SecurityScanException e) {
-            System.err.println(e.getMessage());
+            log.warn("Semgrep execution failed: {}", e.getMessage());
             System.exit(e.getExitCode());
         }
     }
@@ -79,11 +84,11 @@ public class SemgrepSecurityRunner {
             .filter(f -> "HIGH".equals(f.getSeverity()))
             .count();
 
-        System.out.println("Semgrep Security Scan Results:");
-        System.out.println("  Rules run: " + result.getRuleCount());
-        System.out.println("  Total findings: " + result.getFindings().size());
-        System.out.println("  CRITICAL: " + criticalCount);
-        System.out.println("  HIGH: " + highCount);
+        log.info("Semgrep Security Scan Results:");
+        log.info("  Rules run: {}", result.getRuleCount());
+        log.info("  Total findings: {}", result.getFindings().size());
+        log.info("  CRITICAL: {}", criticalCount);
+        log.info("  HIGH: {}", highCount);
 
         if (criticalCount > 0) {
             throw new SecurityScanException("BUILD FAILED: " + criticalCount + " CRITICAL security findings", 1);
@@ -98,7 +103,7 @@ public class SemgrepSecurityRunner {
             throw new SecurityScanException("BUILD FAILED: " + highCount + " HIGH security findings (FAIL_ON_HIGH=true)", 1);
         }
 
-        System.out.println("Security scan passed");
+        log.info("Security scan passed");
     }
 
     public static class SemgrepResult {

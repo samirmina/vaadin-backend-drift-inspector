@@ -82,11 +82,37 @@ public class McpToolsConfig {
                         }
                     }
                     return logic.apply(args);
+                } catch (IllegalArgumentException e) {
+                    logToolError(name, "INVALID_ARGUMENT", e);
+                    return errorJson("INVALID_ARGUMENT", e.getMessage());
                 } catch (Exception e) {
-                    return "{\"error\": \"" + e.getMessage() + "\"}";
+                    logToolError(name, "TOOL_EXECUTION_ERROR", e);
+                    return errorJson("TOOL_EXECUTION_ERROR", safeMessage(e));
                 }
             }
         };
+    }
+
+    public static String serialize(Object obj) {
+        try {
+            return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(obj);
+        } catch (Exception e) {
+            return errorJson("SERIALIZATION_ERROR", safeMessage(e));
+        }
+    }
+
+    public static String errorJson(String code, String message) {
+        return serialize(Map.of("error", Map.of("code", code, "message", message == null ? "Unknown error" : message)));
+    }
+
+    private static String safeMessage(Exception e) {
+        String msg = e.getMessage();
+        if (msg == null || msg.isBlank()) return e.getClass().getSimpleName();
+        return msg;
+    }
+
+    private static void logToolError(String tool, String code, Exception e) {
+        org.slf4j.LoggerFactory.getLogger(McpToolsConfig.class).warn("[MCP] tool={} code={} error={}", tool, code, safeMessage(e));
     }
 
     /* ------------------------------------------------------------------ */
@@ -100,8 +126,8 @@ public class McpToolsConfig {
     public static String checkCoverageGate(Path projectRoot) {
         Path jacocoXml = projectRoot.resolve("target/site/jacoco/jacoco.xml");
         if (!Files.exists(jacocoXml)) {
-            return "{\"error\": \"Coverage gate failed: No JaCoCo report found at " + jacocoXml
-                + ". Run tests with JaCoCo enabled first, then re-run analysis.\"}";
+            return errorJson("COVERAGE_GATE_FAILED", "No JaCoCo report found at " + jacocoXml
+                + ". Run tests with JaCoCo enabled first, then re-run analysis.");
         }
 
         TargetProject project = TargetProject.discover(projectRoot)
@@ -110,7 +136,7 @@ public class McpToolsConfig {
         com.backendmcp.verification.DeadCodeReport report = detector.analyze();
 
         if (!report.isSufficientlyCovered()) {
-            return "{\"error\": \"Coverage gate failed: " + report.thresholdComparison() + "\"}";
+            return errorJson("COVERAGE_GATE_FAILED", report.thresholdComparison());
         }
 
         return null;

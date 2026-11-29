@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class SecretsScannerTest {
 
@@ -150,6 +151,13 @@ class SecretsScannerTest {
     }
 
     @Test
+    void scanSkipsUnreadableOrNonMatching(@TempDir Path root) throws Exception {
+        Files.writeString(root.resolve("readme.txt"), "AKIAIOSFODNN7EXAMPLE");
+        SecretsScanner.ScanResult r = new SecretsScanner().scan(new com.backendmcp.platform.TargetProject(root, com.backendmcp.platform.BuildSystem.MAVEN, "p", "1.0", java.util.List.of(), java.util.Map.of(), java.util.List.of()));
+        assertNotNull(r);
+    }
+
+    @Test
     void scan_resultSummary_containsDetails() throws IOException {
         TargetProject project = createProjectWithFile("src/main/java/com/example/Config.java", """
             public class Config {
@@ -159,11 +167,50 @@ class SecretsScannerTest {
 
         SecretsScanner scanner = new SecretsScanner();
         SecretsScanner.ScanResult result = scanner.scan(project);
+        assertThat(result.totalCount()).isGreaterThan(0);
+        assertThat(result.hasCritical()).isTrue();
+        assertThat(result.hasHigh() || result.hasCritical()).isTrue();
+        SecretsScanner.SecretFinding first = result.findings().get(0);
+        assertThat(first.filePath()).contains("Config.java");
+        assertThat(first.lineNumber()).isGreaterThan(0);
+        assertThat(first.isCritical() || first.isHigh()).isTrue();
 
+        assertThat(result.totalCount()).isEqualTo(1);
+        assertThat(result.criticalCount()).isEqualTo(1);
+        assertThat(result.highCount()).isEqualTo(0);
+        assertThat(result.hasCritical()).isTrue();
+        assertThat(result.hasHigh()).isFalse();
+        SecretsScanner.SecretFinding f = result.findings().get(0);
+        assertThat(f.patternName()).isEqualTo("AWS Access Key ID");
+        assertThat(f.matchedText()).isEqualTo("AKIAIOSFODNN7EXAMPLE");
+        assertThat(f.lineNumber()).isGreaterThan(0);
+        assertThat(f.filePath()).contains("Config.java");
+        assertThat(f.severity()).isEqualTo(SecretsScanner.Severity.CRITICAL);
+        assertThat(f.isCritical()).isTrue();
+        assertThat(f.isHigh()).isFalse();
         String summary = result.toSummary();
         assertThat(summary).contains("AWS Access Key ID");
         assertThat(summary).contains("Critical: 1");
         assertThat(summary).contains("AKIA");
+        assertThat(summary).contains("Total findings: 1");
+
+        SecretsScanner.SecretFinding high = new SecretsScanner.SecretFinding("P","m",1,"f", SecretsScanner.Severity.HIGH);
+        assertThat(high.isCritical()).isFalse();
+        assertThat(high.isHigh()).isTrue();
+    }
+
+    @Test
+    void scan_emptyResultBoundaries() throws IOException {
+        TargetProject project = createProjectWithFile("src/main/java/com/example/Clean.java", """
+            public class Clean { String ok = "hello"; }
+            """);
+        SecretsScanner.ScanResult result = new SecretsScanner().scan(project);
+        assertThat(result.totalCount()).isEqualTo(0);
+        assertThat(result.criticalCount()).isEqualTo(0);
+        assertThat(result.highCount()).isEqualTo(0);
+        assertThat(result.hasCritical()).isFalse();
+        assertThat(result.hasHigh()).isFalse();
+        assertThat(result.findings()).isEmpty();
     }
 
     private TargetProject createProjectWithFile(String relativePath, String content) throws IOException {

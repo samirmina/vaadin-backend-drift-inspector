@@ -5,8 +5,12 @@ import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class TracingTransformer extends org.objectweb.asm.ClassVisitor {
+
+    private static final Logger log = LoggerFactory.getLogger(TracingTransformer.class);
 
     private String className;
 
@@ -44,7 +48,7 @@ public class TracingTransformer extends org.objectweb.asm.ClassVisitor {
             cr.accept(transformer, ClassReader.EXPAND_FRAMES);
             return cw.toByteArray();
         } catch (Exception e) {
-            System.err.println("[TracingTransformer] Failed to transform " + className + ": " + e.getMessage());
+            log.warn("[TracingTransformer] Failed to transform {}: {}", className, e.getMessage());
             return classfileBuffer;
         }
     }
@@ -91,16 +95,16 @@ public class TracingTransformer extends org.objectweb.asm.ClassVisitor {
         }
 
         private void insertTracingCall(boolean isException) {
-            // Load start time
-            mv.visitVarInsn(Opcodes.LLOAD, timerLocalIndex);
-            // Call System.nanoTime() for end time
-            mv.visitMethodInsn(Opcodes.INVOKESTATIC, "java/lang/System", "nanoTime", "()J", false);
-            // Calculate duration: end - start
-            mv.visitInsn(Opcodes.LSUB);
             // Push class name
             mv.visitLdcInsn(className);
             // Push method name
             mv.visitLdcInsn(methodName);
+            // Call System.nanoTime() for end time
+            mv.visitMethodInsn(Opcodes.INVOKESTATIC, "java/lang/System", "nanoTime", "()J", false);
+            // Load start time
+            mv.visitVarInsn(Opcodes.LLOAD, timerLocalIndex);
+            // Calculate duration: end - start
+            mv.visitInsn(Opcodes.LSUB);
             // Push exception flag
             mv.visitInsn(isException ? Opcodes.ICONST_1 : Opcodes.ICONST_0);
             // Call TracingAgent.recordCall(className, methodName, duration, exception)

@@ -16,7 +16,12 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public class IncrementalAnalyzer implements AutoCloseable {
+
+    private static final Logger log = LoggerFactory.getLogger(IncrementalAnalyzer.class);
 
     private final MapDBCache mapDbCache;
     private final DriftInspectorConfig config;
@@ -44,7 +49,7 @@ public class IncrementalAnalyzer implements AutoCloseable {
     }
 
     protected void handleConstructorException(Throwable e) {
-        System.err.println("MapDB initialization failed, using in-memory fallback: " + e.getMessage());
+        log.warn("MapDB initialization failed, using in-memory fallback: {}", e.getMessage());
     }
 
     public static IncrementalAnalyzer createDefault(Path projectRoot, DriftInspectorConfig config) {
@@ -59,12 +64,11 @@ public class IncrementalAnalyzer implements AutoCloseable {
         boolean hasChanges = !changedBackendFiles.isEmpty() || !changedVaadinFiles.isEmpty();
 
         if (!hasChanges && lastReport != null) {
-            System.out.println("No changes detected, returning cached report");
+            log.debug("No changes detected, returning cached report");
             return lastReport;
         }
 
-        System.out.println("Changes detected - backend: " + changedBackendFiles.size() + 
-            ", vaadin: " + changedVaadinFiles.size());
+        log.debug("Changes detected - backend: {}, vaadin: {}", changedBackendFiles.size(), changedVaadinFiles.size());
 
         DriftDetector detector = new DriftDetector(config);
         DriftReport report = detector.detect(backendRoot, vaadinRoot);
@@ -105,7 +109,7 @@ public class IncrementalAnalyzer implements AutoCloseable {
     }
 
     protected void handleDetectChangesIOException(IOException e, Path root) {
-        System.err.println("Error walking " + root + ": " + e.getMessage());
+        log.warn("Error walking {}: {}", root, e.getMessage());
     }
 
     protected String computeContentHash(Path file) {
@@ -150,7 +154,7 @@ public class IncrementalAnalyzer implements AutoCloseable {
     }
 
     protected void handleUpdateCacheIOException(Throwable e) {
-        System.err.println("Failed to cache report: " + e.getMessage());
+        log.warn("Failed to cache report: {}", e.getMessage());
     }
 
     private void saveCache() {
@@ -158,7 +162,7 @@ public class IncrementalAnalyzer implements AutoCloseable {
             try {
                 mapDbCache.commit();
             } catch (Throwable e) {
-                System.err.println("MapDB commit failed: " + e.getMessage());
+                log.warn("MapDB commit failed: {}", e.getMessage());
             }
         }
     }
@@ -176,7 +180,7 @@ public class IncrementalAnalyzer implements AutoCloseable {
     }
 
     protected void handleGetCacheEntrySafeException(Throwable e, String key) {
-        System.err.println("MapDB read failed, switching to fallback: " + e.getMessage());
+        log.warn("MapDB read failed, switching to fallback: {}", e.getMessage());
     }
 
     protected void putCacheEntrySafe(String key, MapDBCache.FileCacheEntry entry) {
@@ -193,7 +197,7 @@ public class IncrementalAnalyzer implements AutoCloseable {
     }
 
     protected void handlePutCacheEntrySafeException(Throwable e, String key) {
-        System.err.println("MapDB write failed, switching to fallback: " + e.getMessage());
+        log.warn("MapDB write failed, switching to fallback: {}", e.getMessage());
     }
 
     @Override
@@ -208,6 +212,6 @@ public class IncrementalAnalyzer implements AutoCloseable {
     }
 
     protected void handleCloseException(Throwable e) {
-        System.err.println("MapDB close failed: " + e.getMessage());
+        log.warn("MapDB close failed: {}", e.getMessage());
     }
 }

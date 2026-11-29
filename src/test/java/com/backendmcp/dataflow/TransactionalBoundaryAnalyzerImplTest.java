@@ -367,11 +367,39 @@ class TransactionalBoundaryAnalyzerImplTest {
     void testAnalyzeMethodFromAnnotations() {
         TransactionalBoundaryAnalyzerImpl analyzer = new TransactionalBoundaryAnalyzerImpl();
         
-        // Test with @Transactional annotation
         var annotations = List.<com.github.javaparser.ast.expr.AnnotationExpr>of();
         var boundary = analyzer.analyzeMethod("TestClass", "testMethod", annotations);
         assertEquals("TestClass", boundary.componentClass());
         assertEquals("testMethod", boundary.methodName());
         assertFalse(boundary.hasTransactional());
+
+        var normal = (com.github.javaparser.ast.expr.NormalAnnotationExpr) com.github.javaparser.StaticJavaParser.parseAnnotation(
+                "@Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.SERIALIZABLE, readOnly = true, timeout = 5, rollbackFor = {RuntimeException.class, IllegalStateException.class}, noRollbackFor = {IllegalArgumentException.class})");
+        TransactionalBoundary full = analyzer.analyzeMethod("Svc", "m", List.of(normal));
+        assertTrue(full.hasTransactional());
+        assertEquals(TransactionalBoundary.PropagationType.REQUIRES_NEW, full.propagation());
+        assertEquals(TransactionalBoundary.IsolationLevel.SERIALIZABLE, full.isolation());
+        assertTrue(full.readOnly());
+        assertEquals(5, full.timeout());
+        assertEquals(List.of("RuntimeException", "IllegalStateException"), full.rollbackFor());
+        assertEquals(List.of("IllegalArgumentException"), full.noRollbackFor());
+
+        var unknown = (com.github.javaparser.ast.expr.NormalAnnotationExpr) com.github.javaparser.StaticJavaParser.parseAnnotation(
+                "@Transactional(propagation = Propagation.UNKNOWN, isolation = Isolation.UNKNOWN, timeout = 7, rollbackFor = {}, noRollbackFor = { })");
+        TransactionalBoundary unknownBoundary = analyzer.analyzeMethod("Svc2", "m2", List.of(unknown));
+        assertEquals(TransactionalBoundary.PropagationType.UNKNOWN, unknownBoundary.propagation());
+        assertEquals(TransactionalBoundary.IsolationLevel.UNKNOWN, unknownBoundary.isolation());
+        assertEquals(7, unknownBoundary.timeout());
+        assertTrue(unknownBoundary.rollbackFor().isEmpty());
+        assertTrue(unknownBoundary.noRollbackFor().isEmpty());
+    }
+
+    @Test
+    void testMergeAndBoundaryHelpers() {
+        TransactionalBoundaryAnalyzerImpl analyzer = new TransactionalBoundaryAnalyzerImpl();
+        TransactionalBoundary a = TransactionalBoundary.nonTransactional("A","m", TransactionalBoundary.BoundaryType.SERVICE_METHOD);
+        TransactionalBoundary b = new TransactionalBoundary("A","m",true, TransactionalBoundary.PropagationType.REQUIRED,
+                TransactionalBoundary.IsolationLevel.DEFAULT,false,-1,List.of(),List.of(),TransactionalBoundary.BoundaryType.SERVICE_METHOD.name(),List.of(),true,true);
+        assertSame(a, analyzer.mergeFunction(a,b));
     }
 }

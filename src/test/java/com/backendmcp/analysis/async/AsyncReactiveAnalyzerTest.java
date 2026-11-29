@@ -176,4 +176,133 @@ class AsyncReactiveAnalyzerTest {
         assertTrue(r.hasHigh());
         assertTrue(r.hasCritical());
     }
+
+    @Test
+    void ignoresNonJavaFilesAndDirectories(@TempDir Path root) throws Exception {
+        Files.createDirectories(root.resolve("src/com/example/NotJava.java"));
+        Files.writeString(root.resolve("src/com/example/readme.txt"), "@Async Mono Flux CompletableFuture Thread.sleep(1);");
+        Files.writeString(root.resolve("src/com/example/script.js"), "@Async Mono Flux");
+        AsyncReactiveAnalyzer analyzer = new AsyncReactiveAnalyzer();
+        AsyncReactiveAnalyzer.AsyncReactiveAnalysisResult r = analyzer.analyze(root);
+        assertEquals(0, r.asyncMethodCount());
+        assertEquals(0, r.reactiveMethodCount());
+        assertEquals(0, r.completableFutureCount());
+        assertEquals(0, r.totalFindings());
+    }
+
+    @Test
+    void asyncMethodWithoutBlockingNotFlagged(@TempDir Path root) throws Exception {
+        Path src = root.resolve("src/main/java/com/example");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("Cfg.java"), "package x; import org.springframework.scheduling.annotation.EnableAsync; @EnableAsync class Cfg{}");
+        Files.writeString(src.resolve("Svc.java"), """
+                package com.example;
+                import org.springframework.scheduling.annotation.Async;
+                class Svc {
+                  @Async
+                  public void ok() {
+                    System.out.println("ok");
+                  }
+                }
+                """);
+        AsyncReactiveAnalyzer.AsyncReactiveAnalysisResult r = new AsyncReactiveAnalyzer().analyze(root);
+        assertTrue(r.hasEnableAsync());
+        assertEquals(1, r.asyncMethodCount());
+        assertEquals(0, r.blockingInAsyncCount());
+        assertTrue(r.findings().stream().noneMatch(f -> "BLOCKING_CALL_IN_ASYNC".equals(f.ruleId())));
+        assertTrue(r.findings().stream().noneMatch(f -> "ASYNC_WITHOUT_ENABLE_ASYNC".equals(f.ruleId())));
+    }
+
+    @Test
+    void reactiveWithErrorHandlerNotFlagged(@TempDir Path root) throws Exception {
+        Path src = root.resolve("src/main/java/com/example");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("R.java"), """
+                import reactor.core.publisher.Mono;
+                import reactor.core.publisher.Flux;
+                class R {
+                  public Mono<String> m() { return Mono.just("a").onErrorReturn("x"); }
+                  public Flux<String> f() { return Flux.just("a").doOnError(e -> {}); }
+                }
+                """);
+        AsyncReactiveAnalyzer.AsyncReactiveAnalysisResult r = new AsyncReactiveAnalyzer().analyze(root);
+        assertEquals(1, r.reactiveMethodCount());
+        assertEquals(0, r.blockingInReactiveCount());
+        assertTrue(r.findings().stream().noneMatch(f -> "REACTIVE_WITHOUT_ERROR_HANDLER".equals(f.ruleId())));
+        assertTrue(r.findings().stream().noneMatch(f -> "BLOCKING_CALL_IN_REACTIVE".equals(f.ruleId())));
+    }
+
+    @Test
+    void reactiveBlockingOnlyWhenMonoFluxOnLine(@TempDir Path root) throws Exception {
+        Path src = root.resolve("src");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("R.java"), """
+                import reactor.core.publisher.Mono;
+                class R {
+                  public void x() { String s = "x".toString().get(); }
+                  public Mono<String> ok() { return Mono.just("a").map(String::trim); }
+                }
+                """);
+        AsyncReactiveAnalyzer.AsyncReactiveAnalysisResult r = new AsyncReactiveAnalyzer().analyze(root);
+        assertEquals(1, r.reactiveMethodCount());
+        assertEquals(0, r.blockingInReactiveCount());
+        assertTrue(r.findings().stream().noneMatch(f -> "BLOCKING_CALL_IN_REACTIVE".equals(f.ruleId())));
+    }
+
+    @Test
+    void completableFutureGetWithoutCfOnLineNotFlagged(@TempDir Path root) throws Exception {
+        Path src = root.resolve("src");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("Cf.java"), """
+                import java.util.concurrent.CompletableFuture;
+                import java.util.*;
+                class Cf {
+                  public void x() {
+                    CompletableFuture<String> f = CompletableFuture.completedFuture("a");
+                    Map<String,String> m = new HashMap<>();
+                    m.get("a");
+                  }
+                }
+                """);
+        AsyncReactiveAnalyzer.AsyncReactiveAnalysisResult r = new AsyncReactiveAnalyzer().analyze(root);
+        assertEquals(1, r.completableFutureCount());
+        assertTrue(r.findings().stream().noneMatch(f -> "BLOCKING_GET_ON_COMPLETABLE_FUTURE".equals(f.ruleId())));
+    }
+
+    @Test
+    void syncIoOutsideAsyncReactiveContextNotFlagged(@TempDir Path root) throws Exception {
+        Path src = root.resolve("src");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("Plain.java"), """
+                import java.io.FileInputStream;
+                class Plain {
+                  public void x() throws Exception { FileInputStream in = new FileInputStream("a"); in.close(); }
+                }
+                """);
+        AsyncReactiveAnalyzer.AsyncReactiveAnalysisResult r = new AsyncReactiveAnalyzer().analyze(root);
+        assertTrue(r.findings().stream().noneMatch(f -> "SYNC_IO_IN_ASYNC_CONTEXT".equals(f.ruleId())));
+    }
+
+    @Test
+    void asyncMethodScanStopsAtBrace(@TempDir Path root) throws Exception {
+        Path src = root.resolve("src");
+        Files.createDirectories(src);
+        Files.writeString(src.resolve("Cfg.java"), "@EnableAsync class Cfg{}");
+        Files.writeString(src.resolve("Svc.java"), """
+                import org.springframework.scheduling.annotation.Async;
+                class Svc {
+                  @Async
+                  public void ok() {
+                    System.out.println("ok");
+                  }
+                  public void other() {
+                    Thread.sleep(10);
+                  }
+                }
+                """);
+        AsyncReactiveAnalyzer.AsyncReactiveAnalysisResult r = new AsyncReactiveAnalyzer().analyze(root);
+        assertEquals(1, r.asyncMethodCount());
+        assertEquals(0, r.blockingInAsyncCount());
+        assertTrue(r.findings().stream().noneMatch(f -> "BLOCKING_CALL_IN_ASYNC".equals(f.ruleId())));
+    }
 }

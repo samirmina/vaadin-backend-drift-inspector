@@ -91,7 +91,7 @@ class McpRequestHandlerContractEdgeTest {
         assertNull(handler().handleRequest(req), "stdio/handler path must return null for notification");
 
         McpHttpController http = new McpHttpController(handler());
-        ResponseEntity<Object> r = http.handle(req);
+        ResponseEntity<Object> r = http.handle(req, null);
         assertEquals(204, r.getStatusCode().value());
         assertNull(r.getBody());
     }
@@ -189,7 +189,7 @@ class McpRequestHandlerContractEdgeTest {
     void stdioAndHttpProduceEquivalentJsonForSameRequest() throws Exception {
         String req = "{\"jsonrpc\":\"2.0\",\"id\":99,\"method\":\"unknown/method\",\"params\":{}}";
         String stdioBody = handler().handleRequest(req);
-        ResponseEntity<Object> httpResp = new McpHttpController(handler()).handle(req);
+        ResponseEntity<Object> httpResp = new McpHttpController(handler()).handle(req, null);
         assertEquals(200, httpResp.getStatusCode().value());
         assertEquals(parse(stdioBody), parse(String.valueOf(httpResp.getBody())));
     }

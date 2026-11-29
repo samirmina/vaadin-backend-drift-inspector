@@ -2,6 +2,9 @@ package com.backendmcp.incremental;
 
 import com.backendmcp.platform.TargetProject;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import org.mapdb.DB;
 import org.mapdb.DBMaker;
 import org.mapdb.Serializer;
@@ -27,6 +30,8 @@ import java.util.stream.Collectors;
  */
 public class AnalysisCache implements AutoCloseable {
 
+    private static final Logger log = LoggerFactory.getLogger(AnalysisCache.class);
+
     private final DB db;
     private final ConcurrentMap<String, CacheEntry> cache;
     private final Path cacheDir;
@@ -34,7 +39,11 @@ public class AnalysisCache implements AutoCloseable {
 
     public AnalysisCache(Path cacheDir) {
         this.cacheDir = cacheDir;
-        cacheDir.toFile().mkdirs();
+        try {
+            Files.createDirectories(cacheDir);
+        } catch (IOException ignored) {
+            // Best-effort; MapDB/file fallback logic below handles unusable dirs.
+        }
         Path dbFile = cacheDir.resolve("analysis-cache.db");
 
         boolean corrupted = false;
@@ -53,7 +62,7 @@ public class AnalysisCache implements AutoCloseable {
                     .valueSerializer(Serializer.JAVA)
                     .createOrOpen();
         } catch (Throwable e) {
-            System.err.println("MapDB initialization failed, using in-memory fallback: " + e.getMessage());
+            log.warn("MapDB initialization failed, using in-memory fallback: {}", e.getMessage());
             database = null;
             map = new ConcurrentHashMap<>();
         }
@@ -64,7 +73,7 @@ public class AnalysisCache implements AutoCloseable {
     }
 
     public static AnalysisCache createDefault(Path projectRoot) {
-        return new AnalysisCache(projectRoot.resolve(".analysis-cache"));
+        return new AnalysisCache(resolveCacheDir(projectRoot.resolve(".analysis-cache")));
     }
 
     /**
@@ -73,7 +82,38 @@ public class AnalysisCache implements AutoCloseable {
      */
     public static AnalysisCache createModuleCache(Path projectRoot, String moduleName) {
         Path moduleCacheDir = projectRoot.resolve(".analysis-cache").resolve(moduleName);
-        return new AnalysisCache(moduleCacheDir);
+        return new AnalysisCache(resolveCacheDir(moduleCacheDir));
+    }
+
+    private static Path resolveCacheDir(Path defaultCacheDir) {
+        String override = System.getProperty("backendmcp.analysisCacheDir");
+        if (override == null || override.isBlank()) {
+            override = System.getProperty("backendmcp.cacheDir");
+        }
+        if (override == null || override.isBlank()) {
+            override = System.getenv("BACKENDMCP_ANALYSIS_CACHE_DIR");
+        }
+        if (override == null || override.isBlank()) {
+            override = System.getenv("BACKENDMCP_CACHE_DIR");
+        }
+        if (override == null || override.isBlank()) {
+            return defaultCacheDir;
+        }
+        Path normalized = defaultCacheDir.toAbsolutePath().normalize();
+        Path cwd = Paths.get("").toAbsolutePath().normalize();
+        boolean underCwd = normalized.startsWith(cwd);
+        boolean defaultCache = normalized.toString().contains(java.io.File.separator + ".analysis-cache")
+                || normalized.toString().endsWith(".analysis-cache");
+        if (!underCwd || !defaultCache) {
+            return defaultCacheDir;
+        }
+        String safeDefault = normalized.toString()
+                .replace(':', '_')
+                .replace('\\', '_')
+                .replace('/', '_');
+        long pid = ProcessHandle.current().pid();
+        String unique = java.util.UUID.randomUUID().toString();
+        return Paths.get(override).resolve("pid-" + pid).resolve(unique).resolve(safeDefault);
     }
 
     /**
@@ -307,7 +347,7 @@ public class AnalysisCache implements AutoCloseable {
             try {
                 db.close();
             } catch (Exception e) {
-                System.err.println("Error closing AnalysisCache: " + e.getMessage());
+                log.warn("Error closing AnalysisCache: {}", e.getMessage());
             }
         }
     }

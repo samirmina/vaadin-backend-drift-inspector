@@ -174,14 +174,9 @@ public final class VaadinAccessibilityFixer {
         if (typeName.contains("Button")) {
             boolean hasTextArg = creation.getArguments().stream()
                 .anyMatch(a -> a instanceof StringLiteralExpr);
-            if (!hasTextArg) {
-                creation.addArgument("new com.vaadin.flow.component.button.Button(\"Action\")");
+            if (!hasTextArg && creation.getArguments().isEmpty()) {
+                creation.addArgument(new StringLiteralExpr("Action"));
             }
-        }
-
-        // Icons without accessible names
-        if (typeName.contains("Icon")) {
-            creation.addArgument(".setAriaLabel(\"Icon\")");
         }
     }
 

@@ -8,6 +8,8 @@ import com.backendmcp.verification.CrossTierVerifier;
 import com.backendmcp.verification.DeadCodeDetector;
 import com.backendmcp.platform.TargetProject;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.io.BufferedWriter;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -22,6 +24,7 @@ import java.util.stream.Collectors;
  * Aggregates evidence from all analyzers to produce audit-ready reports.
  */
 public class ComplianceReporter {
+    private static final Logger log = LoggerFactory.getLogger(ComplianceReporter.class);
 
     private final TargetProject project;
     private final ComplianceConfig config;
@@ -107,7 +110,7 @@ public class ComplianceReporter {
             exportIso27001Report(outputDir.resolve("iso27001-report.md"), report);
         }
         
-        System.out.println("[ComplianceReporter] Reports exported to: " + outputDir);
+        log.info("{}", "[ComplianceReporter] Reports exported to: " + outputDir);
     }
 
     private Map<String, Object> collectAccessControlEvidence() {

@@ -6,6 +6,7 @@ import ch.qos.logback.classic.LoggerContext;
 import com.backendmcp.mcp.McpServerApplication;
 import org.springframework.boot.Banner;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.WebApplicationType;
 
 import java.util.Arrays;
 
@@ -29,7 +30,35 @@ public class Main {
         }
         SpringApplication application = new SpringApplication(McpServerApplication.class);
         application.setBannerMode(Banner.Mode.OFF);
+        application.setWebApplicationType(resolveWebApplicationType(args));
         application.run(args);
+    }
+
+    static WebApplicationType resolveWebApplicationType(String[] args) {
+        String explicit = propertyValue(args, "spring.main.web-application-type");
+        if (explicit != null && !explicit.isBlank()) {
+            String normalized = explicit.trim().toLowerCase();
+            if ("servlet".equals(normalized)) {
+                return WebApplicationType.SERVLET;
+            }
+            if ("reactive".equals(normalized)) {
+                return WebApplicationType.REACTIVE;
+            }
+            if ("none".equals(normalized)) {
+                return WebApplicationType.NONE;
+            }
+        }
+        String transport = propertyValue(args, "mcp.transport");
+        if (transport != null) {
+            String t = transport.trim().toLowerCase();
+            if ("http".equals(t) || "both".equals(t)) {
+                return WebApplicationType.SERVLET;
+            }
+            if ("stdio".equals(t) || "none".equals(t)) {
+                return WebApplicationType.NONE;
+            }
+        }
+        return WebApplicationType.NONE;
     }
 
     static boolean shouldSilenceConsoleLogging(String[] args) {

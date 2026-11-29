@@ -9,7 +9,12 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public class SecurityIntentAnalyzer {
+
+    private static final Logger log = LoggerFactory.getLogger(SecurityIntentAnalyzer.class);
 
     private final BackendAnalyzer backendAnalyzer;
     private final boolean useSemgrep;
@@ -262,9 +267,9 @@ public class SecurityIntentAnalyzer {
         List<SecurityFinding> findings = new ArrayList<>();
         
         try {
-            System.out.println("Running semgrep security checks on: " + backendRoot);
+            log.info("Running semgrep security checks on: {}", backendRoot);
         } catch (Exception e) {
-            System.err.println("Semgrep check failed: " + e.getMessage());
+            log.warn("Semgrep check failed: {}", e.getMessage());
         }
         
         return findings;

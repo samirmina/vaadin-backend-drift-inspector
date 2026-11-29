@@ -42,6 +42,9 @@ class HealthControllerTest {
 
     @Test
     void testSseReturnsEmitter() {
+        var emitter = controller().sse();
+        assertNotNull(emitter);
+        assertEquals(0L, emitter.getTimeout());
         assertNotNull(controller().sse());
     }
 

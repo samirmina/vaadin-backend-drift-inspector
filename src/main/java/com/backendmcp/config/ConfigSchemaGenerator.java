@@ -5,11 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.module.jsonSchema.JsonSchema;
 import com.fasterxml.jackson.module.jsonSchema.factories.SchemaFactoryWrapper;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class ConfigSchemaGenerator {
+    private static final Logger log = LoggerFactory.getLogger(ConfigSchemaGenerator.class);
 
     ConfigSchemaGenerator() {
         // Package-private constructor for testing
@@ -43,6 +46,6 @@ public class ConfigSchemaGenerator {
     public static void main(String[] args) throws IOException {
         Path outputPath = Path.of("drift-inspector-schema.json");
         writeSchema(outputPath);
-        System.out.println("Generated JSON Schema at: " + outputPath.toAbsolutePath());
+        log.info("{}", "Generated JSON Schema at: " + outputPath.toAbsolutePath());
     }
 }

@@ -73,7 +73,7 @@ class McpAnalysisServerHttpContractTest {
         McpHttpController controller = new McpHttpController(handler());
         String init = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"contract-test\",\"version\":\"1.0\"}}}";
 
-        ResponseEntity<Object> response = controller.handle(init);
+        ResponseEntity<Object> response = controller.handle(init, null);
 
         assertEquals(200, response.getStatusCode().value());
         String body = String.valueOf(response.getBody());
@@ -89,8 +89,8 @@ class McpAnalysisServerHttpContractTest {
         String init = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}";
         String list = "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{}}";
 
-        controller.handle(init);
-        ResponseEntity<Object> response = controller.handle(list);
+        controller.handle(init, null);
+        ResponseEntity<Object> response = controller.handle(list, null);
 
         assertEquals(200, response.getStatusCode().value());
         String body = String.valueOf(response.getBody());
@@ -104,7 +104,7 @@ class McpAnalysisServerHttpContractTest {
         McpHttpController mcp = new McpHttpController(h);
         HealthController health = new HealthController(h);
 
-        ResponseEntity<Object> notification = mcp.handle("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}");
+        ResponseEntity<Object> notification = mcp.handle("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}", null);
         assertEquals(204, notification.getStatusCode().value(), "JSON-RPC notifications must produce no HTTP body");
 
         SseEmitter mcpSse = mcp.sse();

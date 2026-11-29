@@ -27,7 +27,7 @@ class McpHttpControllerTest {
         String json = """
                 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}
                 """;
-        ResponseEntity<Object> response = controller().handle(json);
+        ResponseEntity<Object> response = controller().handle(json, null);
         assertEquals(200, response.getStatusCode().value());
         assertTrue(response.getBody().toString().contains("protocolVersion"));
     }
@@ -37,7 +37,7 @@ class McpHttpControllerTest {
         String json = """
                 {"jsonrpc":"2.0","method":"notifications/initialized"}
                 """;
-        ResponseEntity<Object> response = controller().handle(json);
+        ResponseEntity<Object> response = controller().handle(json, null);
         assertEquals(204, response.getStatusCode().value());
     }
 
@@ -46,14 +46,14 @@ class McpHttpControllerTest {
         String json = """
                 {"jsonrpc":"2.0","id":2,"method":"unknown/method","params":{}}
                 """;
-        ResponseEntity<Object> response = controller().handle(json);
+        ResponseEntity<Object> response = controller().handle(json, null);
         assertEquals(200, response.getStatusCode().value());
         assertTrue(response.getBody().toString().contains("error"));
     }
 
     @Test
     void testHandleMissingMethodReturnsInvalidRequest() throws Exception {
-        ResponseEntity<Object> response = controller().handle("{\"jsonrpc\":\"2.0\",\"id\":9}");
+        ResponseEntity<Object> response = controller().handle("{\"jsonrpc\":\"2.0\",\"id\":9}", null);
         assertEquals(200, response.getStatusCode().value());
         String body = String.valueOf(response.getBody());
         assertTrue(body.contains("-32600") || body.contains("Invalid Request"), body);
@@ -61,7 +61,19 @@ class McpHttpControllerTest {
 
     @Test
     void testSseEndpointReturnsEmitter() {
-        assertNotNull(controller().sse());
+        var emitter = controller().sse();
+        assertNotNull(emitter);
+        assertEquals(0L, emitter.getTimeout());
+    }
+
+    @Test
+    void sseCallbacksRegistered() throws Exception {
+        var c = controller();
+        var emitter = c.sse();
+        assertNotNull(emitter);
+        // trigger completion callback via reflection on emitter handlers not possible directly;
+        // but ensure multiple emitters can be created
+        assertNotNull(c.sse());
     }
 
     @Test

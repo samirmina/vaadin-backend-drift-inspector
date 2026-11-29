@@ -1,0 +1,16 @@
+title = "backend-mcp gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow test fixtures and known non-secrets"
+paths = [
+  '''src/test/.*''',
+  '''target/.*''',
+  '''.*\.deleted.*''',
+]
+regexes = [
+  '''mcp\.auth\.bearer-token=''',
+  '''MCP_AUTH_BEARER_TOKEN''',
+]

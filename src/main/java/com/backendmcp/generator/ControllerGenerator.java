@@ -17,12 +17,17 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * Generates Spring MVC controller source files for Vaadin views that lack
  * corresponding backend endpoints. Helps close cross-tier mapping gaps
  * identified by {@code verify_cross_tier}.
  */
 public final class ControllerGenerator {
+
+    private static final Logger log = LoggerFactory.getLogger(ControllerGenerator.class);
 
     private ControllerGenerator() {}
 
@@ -109,7 +114,7 @@ public final class ControllerGenerator {
                     if (outputDir != null) {
                         Files.writeString(outputFile, controllerSource);
                     } else {
-                        System.out.println(controllerSource);
+                        log.info("Generated controller source for {}:\n{}", controllerClassName, controllerSource);
                     }
 
                     generatedFiles.add(outputFile.toString());
