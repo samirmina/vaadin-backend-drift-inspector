@@ -1,7 +1,9 @@
 package com.backendmcp.security;
 
 
-import com.fasterxml.jackson.annotation.JsonProperty;import com.backendmcp.platform.TargetProject;
+import com.fasterxml.jackson.annotation.JsonProperty;import com.backendmcp.config.DriftInspectorConfig;
+import com.backendmcp.model.FindingFilter;
+import com.backendmcp.platform.TargetProject;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -77,7 +79,15 @@ public class SecretsScanner {
         return scan(project.root());
     }
 
+    public ScanResult scan(TargetProject project, DriftInspectorConfig config) {
+        return scan(project.root(), config);
+    }
+
     public ScanResult scan(Path root) {
+        return scan(root, null);
+    }
+
+    public ScanResult scan(Path root, DriftInspectorConfig config) {
         List<SecretFinding> findings = new ArrayList<>();
         try {
             Files.walk(root)
@@ -98,7 +108,8 @@ public class SecretsScanner {
         } catch (IOException e) {
             throw new RuntimeException("Failed to scan secrets in: " + root, e);
         }
-        return new ScanResult(findings);
+        return new ScanResult(FindingFilter.filter(findings,
+                f -> f.severity().name(), f -> f.confidence(), f -> f.ruleId(), config));
     }
 
     private boolean isTestFile(Path file) {
@@ -151,13 +162,28 @@ public class SecretsScanner {
         private final int lineNumber;
         private final String filePath;
         private final Severity severity;
+        private final String confidence;
+        private final String ruleId;
+        private final List<String> evidence;
+        private final java.util.Map<String, String> metadata;
 
         public SecretFinding(String patternName, String matchedText, int lineNumber, String filePath, Severity severity) {
+            this(patternName, matchedText, lineNumber, filePath, severity, severity == Severity.CRITICAL ? "HIGH" : "MEDIUM",
+                    "SECRET_" + patternName.toUpperCase().replaceAll("[^A-Z0-9]+","_"),
+                    List.of(filePath + ":" + lineNumber), java.util.Map.of("pattern", patternName));
+        }
+
+        public SecretFinding(String patternName, String matchedText, int lineNumber, String filePath, Severity severity,
+                             String confidence, String ruleId, List<String> evidence, java.util.Map<String, String> metadata) {
             this.patternName = patternName;
             this.matchedText = matchedText;
             this.lineNumber = lineNumber;
             this.filePath = filePath;
             this.severity = severity;
+            this.confidence = confidence == null || confidence.isBlank() ? "MEDIUM" : confidence;
+            this.ruleId = ruleId == null || ruleId.isBlank() ? "SECRET_FINDING" : ruleId;
+            this.evidence = evidence == null ? List.of() : List.copyOf(evidence);
+            this.metadata = metadata == null ? java.util.Map.of() : java.util.Map.copyOf(metadata);
         }
 
         public String patternName() { return patternName; }
@@ -165,6 +191,11 @@ public class SecretsScanner {
         public int lineNumber() { return lineNumber; }
         public String filePath() { return filePath; }
         public Severity severity() { return severity; }
+        public String confidence() { return confidence; }
+        public String ruleId() { return ruleId; }
+        public List<String> evidence() { return evidence; }
+        public java.util.Map<String, String> metadata() { return metadata; }
+        @JsonProperty("schemaVersion") public String schemaVersion() { return "2.0"; }
         public boolean isCritical() { return severity == Severity.CRITICAL; }
         public boolean isHigh() { return severity == Severity.HIGH; }
     }
