@@ -99,7 +99,7 @@ public class DriftConsolidatedConfig {
                     BackendModel backendModel = new BackendAnalyzer(backend).analyze(backend);
                     VaadinModel vaadinModel = new VaadinAnalyzer().analyze(vaadin);
                     CrossTierVerificationReport report = new CrossTierVerifier.Builder()
-                            .backendModel(backendModel).vaadinModel(vaadinModel).build().verify();
+                            .backendModel(backendModel).vaadinModel(vaadinModel).config(config).build().verify(config);
                     return report.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -260,7 +260,7 @@ public class DriftConsolidatedConfig {
                     BackendModel backendModel = new BackendAnalyzer(backendModule.get().root()).analyze(backendModule.get().root());
                     VaadinModel vaadinModel = new VaadinAnalyzer().analyze(vaadinModule.get().root());
                     CrossTierVerificationReport report = new CrossTierVerifier.Builder()
-                            .backendModel(backendModel).vaadinModel(vaadinModel).build().verify();
+                            .backendModel(backendModel).vaadinModel(vaadinModel).config(config).build().verify(config);
                     
                     StringBuilder sb = new StringBuilder();
                     sb.append("=== Module Cross-Tier Verification ===\n");
@@ -278,6 +278,7 @@ public class DriftConsolidatedConfig {
     private static String summary(com.backendmcp.model.DriftReport report) {
         StringBuilder sb = new StringBuilder();
         sb.append("=== Drift Report ===\n");
+        sb.append("Schema Version: ").append(report.schemaVersion() != null ? report.schemaVersion() : "2.0").append("\n");
         sb.append("Orphaned Vaadin Bindings: ").append(report.orphanedVaadinBindings().size()).append("\n");
         sb.append("Missing UI for Backend Features: ").append(report.missingUiForBackendFeatures().size()).append("\n");
         sb.append("Structural Issues: ").append(report.structuralIssues().size()).append("\n");

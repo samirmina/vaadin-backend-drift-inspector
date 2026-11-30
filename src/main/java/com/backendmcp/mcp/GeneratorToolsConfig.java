@@ -3,6 +3,7 @@ package com.backendmcp.mcp;
 import com.backendmcp.generator.ControllerGenerator;
 import com.backendmcp.generator.EntityGenerator;
 import com.backendmcp.generator.OpenApiGenerator;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,6 +14,9 @@ import java.util.Map;
 
 /**
  * Code generation MCP tools.
+ * <p>
+ * Overlap isolation: generate_openapi overlaps with Swagger/Specmatic OpenAPI workflows.
+ * That tool is disabled by default; core Java/Vaadin generators remain enabled.
  */
 @Configuration
 public class GeneratorToolsConfig {
@@ -89,6 +93,7 @@ public class GeneratorToolsConfig {
     }
 
     @Bean
+    @ConditionalOnProperty(prefix = "mcp.tools.overlap", name = "enabled", havingValue = "true", matchIfMissing = false)
     public ToolCallback generateOpenApi() {
         return McpToolsConfig.tool("generate_openapi",
                 "Generate an OpenAPI 3.0 specification from Spring Boot controller annotations. Scans controllers for endpoint mappings and produces a YAML/OpenAPI document.",

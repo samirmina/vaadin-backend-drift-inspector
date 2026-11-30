@@ -1,0 +1,10 @@
+{
+  "fixes" : [ ],
+  "totalViewsProcessed" : 0,
+  "totalFixesApplied" : 0,
+  "criticalFixes" : 0,
+  "highFixes" : 0,
+  "mediumFixes" : 0,
+  "lowFixes" : 0,
+  "schemaVersion" : "2.0"
+}

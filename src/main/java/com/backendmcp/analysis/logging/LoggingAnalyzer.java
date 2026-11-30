@@ -42,7 +42,12 @@ public class LoggingAnalyzer {
     private static final Pattern LOGGER_DECLARATION_PATTERN =
         Pattern.compile("private\\s+static\\s+final\\s+Logger");
 
-    public LoggingAnalysisResult analyze(Path backendRoot) {
+        public LoggingAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public LoggingAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<LoggingFinding> findings = new ArrayList<>();
         List<String> classesWithSlf4j = new ArrayList<>();
         List<String> classesWithoutSlf4j = new ArrayList<>();
@@ -180,8 +185,10 @@ public class LoggingAnalyzer {
             ));
         }
 
-        return new LoggingAnalysisResult(
-            findings,
+                List<LoggingFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new LoggingAnalysisResult(
+            filteredFindings,
             classesWithSlf4j.size(),
             classesWithoutSlf4j.size(),
             systemOutFiles.size(),
@@ -224,6 +231,18 @@ public class LoggingAnalyzer {
         private final int sensitiveLogFileCount;
         private final boolean hasLogLevelConfig;
         private final boolean hasLogPatternConfig;
+        private final String schemaVersion;
+
+                public LoggingAnalysisResult(List<LoggingFinding> findings,
+                                     int classesWithSlf4jCount,
+                                     int classesWithoutSlf4jCount,
+                                     int systemOutFileCount,
+                                     int printStackTraceFileCount,
+                                     int sensitiveLogFileCount,
+                                     boolean hasLogLevelConfig,
+                                     boolean hasLogPatternConfig) {
+            this(findings, classesWithSlf4jCount, classesWithoutSlf4jCount, systemOutFileCount, printStackTraceFileCount, sensitiveLogFileCount, hasLogLevelConfig, hasLogPatternConfig, "2.0");
+        }
 
         public LoggingAnalysisResult(List<LoggingFinding> findings,
                                      int classesWithSlf4jCount,
@@ -232,7 +251,7 @@ public class LoggingAnalyzer {
                                      int printStackTraceFileCount,
                                      int sensitiveLogFileCount,
                                      boolean hasLogLevelConfig,
-                                     boolean hasLogPatternConfig) {
+                                     boolean hasLogPatternConfig, String schemaVersion) {
             this.findings = findings;
             this.classesWithSlf4jCount = classesWithSlf4jCount;
             this.classesWithoutSlf4jCount = classesWithoutSlf4jCount;
@@ -241,6 +260,7 @@ public class LoggingAnalyzer {
             this.sensitiveLogFileCount = sensitiveLogFileCount;
             this.hasLogLevelConfig = hasLogLevelConfig;
             this.hasLogPatternConfig = hasLogPatternConfig;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<LoggingFinding> findings() { return findings; }
@@ -267,9 +287,12 @@ public class LoggingAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Logging Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Classes with SLF4J Logger: ").append(classesWithSlf4jCount).append("\n");
             sb.append("Classes without Logger: ").append(classesWithoutSlf4jCount).append("\n");
             sb.append("Files with System.out/err: ").append(systemOutFileCount).append("\n");

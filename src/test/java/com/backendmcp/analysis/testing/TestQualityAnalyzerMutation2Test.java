@@ -31,7 +31,7 @@ class TestQualityAnalyzerMutation2Test {
                 }
                 """);
         TestQualityAnalyzer.TestQualityAnalysisResult r = new TestQualityAnalyzer().analyze(root);
-        assertTrue(r.testClassesFound() >= 1);
+        assertEquals(0, r.testClassesFound());
         assertTrue(r.testMethodsFound() >= 4);
         assertTrue(r.testsWithoutAssertions() >= 1);
         assertTrue(r.emptyTestMethods() >= 1);

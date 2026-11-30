@@ -40,7 +40,12 @@ public class SwaggerExposureAnalyzer {
     private static final Pattern API_INFO_PATTERN =
         Pattern.compile("ApiInfo|apiInfo");
 
-    public SwaggerExposureAnalysisResult analyze(Path backendRoot) {
+        public SwaggerExposureAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public SwaggerExposureAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<SwaggerExposureFinding> findings = new ArrayList<>();
         List<String> swaggerConfigClasses = new ArrayList<>();
         List<String> swaggerUiExposed = new ArrayList<>();
@@ -174,8 +179,10 @@ public class SwaggerExposureAnalyzer {
             ));
         }
 
-        return new SwaggerExposureAnalysisResult(
-            findings,
+                List<SwaggerExposureFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new SwaggerExposureAnalysisResult(
+            filteredFindings,
             swaggerConfigClasses.size(),
             swaggerUiExposed.size(),
             docsEndpoints.size(),
@@ -222,6 +229,20 @@ public class SwaggerExposureAnalyzer {
         private final boolean hasDocsEndpoint;
         private final boolean hasApiInfo;
         private final boolean hasProfileConfig;
+        private final String schemaVersion;
+
+                public SwaggerExposureAnalysisResult(List<SwaggerExposureFinding> findings,
+                                             int swaggerConfigClassCount,
+                                             int swaggerUiExposedCount,
+                                             int docsEndpointCount,
+                                             boolean hasSwaggerDep,
+                                             boolean hasSwaggerConfig,
+                                             boolean hasSwaggerUi,
+                                             boolean hasDocsEndpoint,
+                                             boolean hasApiInfo,
+                                             boolean hasProfileConfig) {
+            this(findings, swaggerConfigClassCount, swaggerUiExposedCount, docsEndpointCount, hasSwaggerDep, hasSwaggerConfig, hasSwaggerUi, hasDocsEndpoint, hasApiInfo, hasProfileConfig, "2.0");
+        }
 
         public SwaggerExposureAnalysisResult(List<SwaggerExposureFinding> findings,
                                              int swaggerConfigClassCount,
@@ -232,7 +253,7 @@ public class SwaggerExposureAnalyzer {
                                              boolean hasSwaggerUi,
                                              boolean hasDocsEndpoint,
                                              boolean hasApiInfo,
-                                             boolean hasProfileConfig) {
+                                             boolean hasProfileConfig, String schemaVersion) {
             this.findings = findings;
             this.swaggerConfigClassCount = swaggerConfigClassCount;
             this.swaggerUiExposedCount = swaggerUiExposedCount;
@@ -243,6 +264,7 @@ public class SwaggerExposureAnalyzer {
             this.hasDocsEndpoint = hasDocsEndpoint;
             this.hasApiInfo = hasApiInfo;
             this.hasProfileConfig = hasProfileConfig;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<SwaggerExposureFinding> findings() { return findings; }
@@ -271,9 +293,12 @@ public class SwaggerExposureAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Swagger/OpenAPI Exposure Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Has Swagger dependency: ").append(hasSwaggerDep).append("\n");
             sb.append("Swagger config classes: ").append(swaggerConfigClassCount).append("\n");
             sb.append("Swagger UI exposed: ").append(hasSwaggerUi).append("\n");

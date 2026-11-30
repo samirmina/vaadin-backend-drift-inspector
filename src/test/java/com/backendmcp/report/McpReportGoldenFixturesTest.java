@@ -1,0 +1,45 @@
+package com.backendmcp.report;
+
+import com.backendmcp.performance.PerformanceProfile;
+import com.backendmcp.pipeline.PipelineAnalysisResult;
+import com.backendmcp.platform.BuildResult;
+import com.backendmcp.platform.BuildSystem;
+import com.backendmcp.platform.PlatformAnalysisResult;
+import com.backendmcp.ui.UITestResult;
+import com.backendmcp.vaadin.NavigationReport;
+import com.backendmcp.vaadin.UserFlowReport;
+import com.backendmcp.vaadin.VaadinLayoutFixResult;
+import com.backendmcp.verification.DeadCodeReport;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class McpReportGoldenFixturesTest {
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Path GOLDEN = Path.of("src/test/resources/golden");
+
+    private void assertGolden(String file, Object report) throws Exception {
+        MAPPER.findAndRegisterModules();
+        JsonNode actual = MAPPER.readTree(MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(report));
+        JsonNode expected = MAPPER.readTree(Files.readString(GOLDEN.resolve(file)));
+        assertEquals(expected, actual, file);
+    }
+
+    @Test void userFlow() throws Exception { assertGolden("user-flow-report-v2.json", new UserFlowReport(List.of(), List.of())); }
+    @Test void navigation() throws Exception { assertGolden("navigation-report-v2.json", new NavigationReport(List.of())); }
+    @Test void performanceProfile() throws Exception { assertGolden("performance-profile-v2.json", new PerformanceProfile(List.of(),0,0,0,0,0,0,0)); }
+    @Test void buildResult() throws Exception { assertGolden("build-result-v2.json", BuildResult.failure(Path.of("."), BuildSystem.MAVEN, "err", Duration.ZERO)); }
+    @Test void platformAnalysis() throws Exception { assertGolden("platform-analysis-result-v2.json", PlatformAnalysisResult.failure("err", Duration.ZERO)); }
+    @Test void deadCode() throws Exception { assertGolden("dead-code-report-v2.json", new DeadCodeReport(List.of(),List.of(),List.of(),0,0,0,0,0,0,0,0,0,null)); }
+    @Test void pipeline() throws Exception { assertGolden("pipeline-analysis-result-v2.json", new PipelineAnalysisResult(List.of(),List.of(),0,0,0,0,0,Map.of(),Map.of())); }
+    @Test void uiTest() throws Exception { assertGolden("ui-test-result-v2.json", UITestResult.passed("t","d",1)); }
+    @Test void layoutFix() throws Exception { assertGolden("vaadin-layout-fix-result-v2.json", new VaadinLayoutFixResult(List.of(),0,0,0,0,0,0)); }
+}

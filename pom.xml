@@ -412,8 +412,12 @@
                     <excludes>
                         <exclude>**/integration/*Test.java</exclude>
                         <exclude>**/*IntegrationTest.java</exclude>
+                        <exclude>**/*BlackBoxTest.java</exclude>
                     </excludes>
                     <useFile>false</useFile>
+                    <forkedProcessExitTimeoutInSeconds>120</forkedProcessExitTimeoutInSeconds>
+                    <forkedProcessTimeoutInSeconds>900</forkedProcessTimeoutInSeconds>
+                    <reuseForks>true</reuseForks>
                     <environmentVariables>
                         <PLAYWRIGHT_TESTS>${env.PLAYWRIGHT_TESTS}</PLAYWRIGHT_TESTS>
                         <BASE_URL>${env.BASE_URL}</BASE_URL>

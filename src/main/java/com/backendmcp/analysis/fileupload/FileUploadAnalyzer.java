@@ -45,7 +45,12 @@ public class FileUploadAnalyzer {
     private static final Pattern MULTIPART_CONFIG_PATTERN =
         Pattern.compile("spring\\.servlet\\.multipart");
 
-    public FileUploadAnalysisResult analyze(Path backendRoot) {
+        public FileUploadAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public FileUploadAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<FileUploadFinding> findings = new ArrayList<>();
         List<String> multipartClasses = new ArrayList<>();
         List<String> classesWithSizeValidation = new ArrayList<>();
@@ -196,8 +201,10 @@ public class FileUploadAnalyzer {
             ));
         }
 
-        return new FileUploadAnalysisResult(
-            findings,
+                List<FileUploadFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new FileUploadAnalysisResult(
+            filteredFindings,
             multipartClasses.size(),
             classesWithSizeValidation.size(),
             classesWithTypeValidation.size(),
@@ -242,6 +249,19 @@ public class FileUploadAnalyzer {
         private final boolean hasMaxRequestSize;
         private final boolean hasTempLocation;
         private final boolean hasVirusScan;
+        private final String schemaVersion;
+
+                public FileUploadAnalysisResult(List<FileUploadFinding> findings,
+                                        int multipartClassCount,
+                                        int classesWithSizeValidationCount,
+                                        int classesWithTypeValidationCount,
+                                        boolean hasMultipartConfig,
+                                        boolean hasMaxFileSize,
+                                        boolean hasMaxRequestSize,
+                                        boolean hasTempLocation,
+                                        boolean hasVirusScan) {
+            this(findings, multipartClassCount, classesWithSizeValidationCount, classesWithTypeValidationCount, hasMultipartConfig, hasMaxFileSize, hasMaxRequestSize, hasTempLocation, hasVirusScan, "2.0");
+        }
 
         public FileUploadAnalysisResult(List<FileUploadFinding> findings,
                                         int multipartClassCount,
@@ -251,7 +271,7 @@ public class FileUploadAnalyzer {
                                         boolean hasMaxFileSize,
                                         boolean hasMaxRequestSize,
                                         boolean hasTempLocation,
-                                        boolean hasVirusScan) {
+                                        boolean hasVirusScan, String schemaVersion) {
             this.findings = findings;
             this.multipartClassCount = multipartClassCount;
             this.classesWithSizeValidationCount = classesWithSizeValidationCount;
@@ -261,6 +281,7 @@ public class FileUploadAnalyzer {
             this.hasMaxRequestSize = hasMaxRequestSize;
             this.hasTempLocation = hasTempLocation;
             this.hasVirusScan = hasVirusScan;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<FileUploadFinding> findings() { return findings; }
@@ -288,9 +309,12 @@ public class FileUploadAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== File Upload Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Classes using MultipartFile: ").append(multipartClassCount).append("\n");
             sb.append("Classes with size validation: ").append(classesWithSizeValidationCount).append("\n");
             sb.append("Classes with type validation: ").append(classesWithTypeValidationCount).append("\n");

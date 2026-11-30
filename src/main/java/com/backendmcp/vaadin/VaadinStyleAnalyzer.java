@@ -53,6 +53,10 @@ public class VaadinStyleAnalyzer {
     }
 
     public VaadinStyleReport analyze(Path vaadinRoot) {
+        return analyze(vaadinRoot, null);
+    }
+
+    public VaadinStyleReport analyze(Path vaadinRoot, com.backendmcp.config.DriftInspectorConfig config) {
         List<VaadinStyleIssue> allIssues = new ArrayList<>();
         AtomicInteger totalViews = new AtomicInteger(0);
 
@@ -75,12 +79,18 @@ public class VaadinStyleAnalyzer {
             throw new RuntimeException("Failed to walk Vaadin directory: " + e.getMessage(), e);
         }
 
-        int critical = (int) allIssues.stream().filter(i -> "Critical".equals(i.severity())).count();
-        int high = (int) allIssues.stream().filter(i -> "High".equals(i.severity())).count();
-        int medium = (int) allIssues.stream().filter(i -> "Medium".equals(i.severity())).count();
-        int low = (int) allIssues.stream().filter(i -> "Low".equals(i.severity())).count();
+        List<VaadinStyleIssue> filtered = com.backendmcp.model.FindingFilter.filter(
+                allIssues,
+                VaadinStyleIssue::severity,
+                VaadinStyleIssue::confidence,
+                VaadinStyleIssue::ruleId,
+                config);
+        int critical = (int) filtered.stream().filter(i -> "Critical".equalsIgnoreCase(i.severity())).count();
+        int high = (int) filtered.stream().filter(i -> "High".equalsIgnoreCase(i.severity())).count();
+        int medium = (int) filtered.stream().filter(i -> "Medium".equalsIgnoreCase(i.severity())).count();
+        int low = (int) filtered.stream().filter(i -> "Low".equalsIgnoreCase(i.severity())).count();
 
-        return new VaadinStyleReport(allIssues, totalViews.get(), allIssues.size(), critical, high, medium, low);
+        return new VaadinStyleReport(filtered, totalViews.get(), filtered.size(), critical, high, medium, low);
     }
 
     private List<VaadinStyleIssue> analyzeFile(Path file) {
@@ -185,7 +195,10 @@ public class VaadinStyleAnalyzer {
                 "MissingCssClass", "Low",
                 "Component '" + typeName + "' created without CSS class - styling may be inconsistent",
                 typeName,
-                "Add addClassName() with a shared CSS class name for consistent styling"
+                "Add addClassName() with a shared CSS class name for consistent styling",
+                "LOW", "VAADIN_STYLE_MISSING_CSS_CLASS",
+                java.util.List.of("view=" + className, "element=" + typeName),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", typeName)
             ));
         }
     }
@@ -214,7 +227,10 @@ public class VaadinStyleAnalyzer {
                 "HardcodedColor", "High",
                 "Hardcoded color '" + argStr + "' used in " + methodName + "() - use theme color variable instead",
                 scope + "." + methodName + "(" + argStr + ")",
-                "Replace with theme variable like var(--lumo-primary-color) or Lumo color constant"
+                "Replace with theme variable like var(--lumo-primary-color) or Lumo color constant",
+                "HIGH", "VAADIN_STYLE_HARDCODED_COLOR",
+                java.util.List.of("view=" + className, "element=" + scope + "." + methodName, "value=" + argStr),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", scope)
             ));
         }
     }
@@ -243,7 +259,10 @@ public class VaadinStyleAnalyzer {
                     "MissingThemeVariant", "Medium",
                     "Input component '" + argStr + "' created without explicit theme variant - may look inconsistent",
                     scope + ".add(" + argStr + ")",
-                    "Add addClassName(Lumo.TEXT_FIELD) or similar theme variant class"
+                    "Add addClassName(Lumo.TEXT_FIELD) or similar theme variant class",
+                    "MEDIUM", "VAADIN_STYLE_MISSING_THEME_VARIANT",
+                    java.util.List.of("view=" + className, "element=" + argStr),
+                    java.util.Map.of("viewClass", className, "routePath", routePath, "element", argStr)
                 ));
             }
         }
@@ -267,7 +286,10 @@ public class VaadinStyleAnalyzer {
                 "HardcodedBorderRadius", "Medium",
                 "Hardcoded border-radius '" + argStr + "' used in " + methodName + "() - use theme variable instead",
                 scope + "." + methodName + "(" + argStr + ")",
-                "Use var(--lumo-border-radius) or Lumo size constant instead"
+                "Use var(--lumo-border-radius) or Lumo size constant instead",
+                "MEDIUM", "VAADIN_STYLE_HARDCODED_BORDER_RADIUS",
+                java.util.List.of("view=" + className, "element=" + scope + "." + methodName, "value=" + argStr),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", scope)
             ));
         }
     }
@@ -294,7 +316,10 @@ public class VaadinStyleAnalyzer {
                 "HardcodedSpacing", "Medium",
                 "Hardcoded spacing value '" + argStr + "' used in " + methodName + "() - use theme variable instead",
                 scope + "." + methodName + "(" + argStr + ")",
-                "Use theme spacing variable or Lumo size constant instead"
+                "Use theme spacing variable or Lumo size constant instead",
+                "MEDIUM", "VAADIN_STYLE_HARDCODED_SPACING",
+                java.util.List.of("view=" + className, "element=" + scope + "." + methodName, "value=" + argStr),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", scope)
             ));
         }
     }
@@ -323,7 +348,10 @@ public class VaadinStyleAnalyzer {
                 "HardcodedComponentSize", "Medium",
                 "Hardcoded component size '" + argStr + "' used in " + methodName + "() - use theme size variable instead",
                 scope + "." + methodName + "(" + argStr + ")",
-                "Use theme size variable (lumo-size-m, etc.) or relative sizing instead"
+                "Use theme size variable (lumo-size-m, etc.) or relative sizing instead",
+                "MEDIUM", "VAADIN_STYLE_HARDCODED_COMPONENT_SIZE",
+                java.util.List.of("view=" + className, "element=" + scope + "." + methodName, "value=" + argStr),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", scope)
             ));
         }
     }

@@ -36,7 +36,12 @@ public class ConfigPropertiesAnalyzer {
     private static final Pattern RECORD_CLASS_PATTERN =
         Pattern.compile("public\\s+record\\s+(\\w+)");
 
-    public ConfigPropertiesAnalysisResult analyze(Path backendRoot) {
+        public ConfigPropertiesAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public ConfigPropertiesAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<ConfigPropertiesFinding> findings = new ArrayList<>();
         List<String> configPropertiesClasses = new ArrayList<>();
         List<String> classesWithPrefix = new ArrayList<>();
@@ -117,8 +122,10 @@ public class ConfigPropertiesAnalyzer {
             throw new RuntimeException("Failed to walk backend directory: " + backendRoot, e);
         }
 
-        return new ConfigPropertiesAnalysisResult(
-            findings,
+                List<ConfigPropertiesFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new ConfigPropertiesAnalysisResult(
+            filteredFindings,
             configPropertiesClasses.size(),
             classesWithPrefix.size(),
             classesWithoutPrefix.size(),
@@ -159,6 +166,17 @@ public class ConfigPropertiesAnalyzer {
         private final int recordClassCount;
         private final int recordsWithoutConstructorBindingCount;
         private final int configKeyCount;
+        private final String schemaVersion;
+
+                public ConfigPropertiesAnalysisResult(List<ConfigPropertiesFinding> findings,
+                                              int configPropertiesClassCount,
+                                              int classesWithPrefixCount,
+                                              int classesWithoutPrefixCount,
+                                              int recordClassCount,
+                                              int recordsWithoutConstructorBindingCount,
+                                              int configKeyCount) {
+            this(findings, configPropertiesClassCount, classesWithPrefixCount, classesWithoutPrefixCount, recordClassCount, recordsWithoutConstructorBindingCount, configKeyCount, "2.0");
+        }
 
         public ConfigPropertiesAnalysisResult(List<ConfigPropertiesFinding> findings,
                                               int configPropertiesClassCount,
@@ -166,7 +184,7 @@ public class ConfigPropertiesAnalyzer {
                                               int classesWithoutPrefixCount,
                                               int recordClassCount,
                                               int recordsWithoutConstructorBindingCount,
-                                              int configKeyCount) {
+                                              int configKeyCount, String schemaVersion) {
             this.findings = findings;
             this.configPropertiesClassCount = configPropertiesClassCount;
             this.classesWithPrefixCount = classesWithPrefixCount;
@@ -174,6 +192,7 @@ public class ConfigPropertiesAnalyzer {
             this.recordClassCount = recordClassCount;
             this.recordsWithoutConstructorBindingCount = recordsWithoutConstructorBindingCount;
             this.configKeyCount = configKeyCount;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<ConfigPropertiesFinding> findings() { return findings; }
@@ -201,9 +220,12 @@ public class ConfigPropertiesAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Configuration Properties Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("@ConfigurationProperties classes: ").append(configPropertiesClassCount).append("\n");
             sb.append("Classes with prefix: ").append(classesWithPrefixCount).append("\n");
             sb.append("Classes without prefix: ").append(classesWithoutPrefixCount).append("\n");

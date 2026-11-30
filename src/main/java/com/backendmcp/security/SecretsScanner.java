@@ -1,6 +1,7 @@
 package com.backendmcp.security;
 
-import com.backendmcp.platform.TargetProject;
+
+import com.fasterxml.jackson.annotation.JsonProperty;import com.backendmcp.platform.TargetProject;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -169,6 +170,9 @@ public class SecretsScanner {
     }
 
     public static class ScanResult {
+        @JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
+
         private final List<SecretFinding> findings;
 
         public ScanResult(List<SecretFinding> findings) {
@@ -189,6 +193,7 @@ public class SecretsScanner {
         public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Secrets Scan Summary ===\n");
+            sb.append("Schema Version: ").append(schemaVersion()).append("\n");
             sb.append("Total findings: ").append(totalCount()).append("\n");
             sb.append("  Critical: ").append(criticalCount()).append("\n");
             sb.append("  High: ").append(highCount()).append("\n");

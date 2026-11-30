@@ -36,7 +36,12 @@ public class MemoryLeakAnalyzer {
     private static final Pattern SESSION_SCOPE_PATTERN =
         Pattern.compile("@SessionAttributes|@SessionAttribute");
 
-    public MemoryLeakAnalysisResult analyze(Path backendRoot) {
+        public MemoryLeakAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public MemoryLeakAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<MemoryLeakFinding> findings = new ArrayList<>();
         List<String> threadLocalClasses = new ArrayList<>();
         List<String> staticCollectionClasses = new ArrayList<>();
@@ -114,8 +119,10 @@ public class MemoryLeakAnalyzer {
             throw new RuntimeException("Failed to walk backend directory: " + backendRoot, e);
         }
 
-        return new MemoryLeakAnalysisResult(
-            findings,
+                List<MemoryLeakFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new MemoryLeakAnalysisResult(
+            filteredFindings,
             threadLocalClasses.size(),
             staticCollectionClasses.size(),
             unclosedResourceClasses.size(),
@@ -154,19 +161,30 @@ public class MemoryLeakAnalyzer {
         private final int unclosedResourceCount;
         private final int anonymousInnerClassCount;
         private final int sessionScopeCount;
+        private final String schemaVersion;
+
+                public MemoryLeakAnalysisResult(List<MemoryLeakFinding> findings,
+                                        int threadLocalCount,
+                                        int staticCollectionCount,
+                                        int unclosedResourceCount,
+                                        int anonymousInnerClassCount,
+                                        int sessionScopeCount) {
+            this(findings, threadLocalCount, staticCollectionCount, unclosedResourceCount, anonymousInnerClassCount, sessionScopeCount, "2.0");
+        }
 
         public MemoryLeakAnalysisResult(List<MemoryLeakFinding> findings,
                                         int threadLocalCount,
                                         int staticCollectionCount,
                                         int unclosedResourceCount,
                                         int anonymousInnerClassCount,
-                                        int sessionScopeCount) {
+                                        int sessionScopeCount, String schemaVersion) {
             this.findings = findings;
             this.threadLocalCount = threadLocalCount;
             this.staticCollectionCount = staticCollectionCount;
             this.unclosedResourceCount = unclosedResourceCount;
             this.anonymousInnerClassCount = anonymousInnerClassCount;
             this.sessionScopeCount = sessionScopeCount;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<MemoryLeakFinding> findings() { return findings; }
@@ -191,9 +209,12 @@ public class MemoryLeakAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Memory Leak Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("ThreadLocal usages: ").append(threadLocalCount).append("\n");
             sb.append("Static collections: ").append(staticCollectionCount).append("\n");
             sb.append("Unclosed resources: ").append(unclosedResourceCount).append("\n");

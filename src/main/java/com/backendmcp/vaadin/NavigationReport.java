@@ -1,10 +1,13 @@
 package com.backendmcp.vaadin;
 
-import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;import java.util.List;
 
 public record NavigationReport(
     List<PageNavigationInfo> pages
 ) {
+    @JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
     public int getTotalPages() { return pages.size(); }
     public int getPagesWithNavigation() { return (int) pages.stream().filter(PageNavigationInfo::hasNavigationComponents).count(); }
     public int getPagesWithProfessionalLayout() { return (int) pages.stream().filter(PageNavigationInfo::hasProfessionalLayout).count(); }
@@ -12,4 +15,9 @@ public record NavigationReport(
     public int getPagesWithTheming() { return (int) pages.stream().filter(PageNavigationInfo::hasTheming).count(); }
     public int getTotalInteractiveElements() { return pages.stream().mapToInt(PageNavigationInfo::getTotalInteractiveElements).sum(); }
     public int getTotalNavigationComponents() { return pages.stream().mapToInt(PageNavigationInfo::getTotalNavigationComponents).sum(); }
+
+    public String toSummary() {
+        return "Navigation Report (schema " + schemaVersion() + "): " + getTotalPages() + " pages, " +
+                getPagesWithNavigation() + " with navigation, " + getTotalInteractiveElements() + " interactive elements";
+    }
 }

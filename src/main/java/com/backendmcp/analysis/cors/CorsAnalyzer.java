@@ -44,7 +44,12 @@ public class CorsAnalyzer {
     private static final Pattern SPRING_CORS_PATTERN =
         Pattern.compile("spring\\.mvc\\.cors");
 
-    public CorsAnalysisResult analyze(Path backendRoot) {
+        public CorsAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public CorsAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<CorsFinding> findings = new ArrayList<>();
         List<String> classesWithCrossOrigin = new ArrayList<>();
         List<String> classesWithCorsConfig = new ArrayList<>();
@@ -138,8 +143,10 @@ public class CorsAnalyzer {
             ));
         }
 
-        return new CorsAnalysisResult(
-            findings,
+                List<CorsFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new CorsAnalysisResult(
+            filteredFindings,
             classesWithCrossOrigin.size(),
             classesWithCorsConfig.size(),
             permissiveCorsFiles.size(),
@@ -180,6 +187,17 @@ public class CorsAnalyzer {
         private final boolean hasCorsConfig;
         private final boolean hasSpringCorsConfig;
         private final boolean hasPermissiveOrigins;
+        private final String schemaVersion;
+
+                public CorsAnalysisResult(List<CorsFinding> findings,
+                                  int crossOriginClassCount,
+                                  int corsConfigClassCount,
+                                  int permissiveCorsFileCount,
+                                  boolean hasCorsConfig,
+                                  boolean hasSpringCorsConfig,
+                                  boolean hasPermissiveOrigins) {
+            this(findings, crossOriginClassCount, corsConfigClassCount, permissiveCorsFileCount, hasCorsConfig, hasSpringCorsConfig, hasPermissiveOrigins, "2.0");
+        }
 
         public CorsAnalysisResult(List<CorsFinding> findings,
                                   int crossOriginClassCount,
@@ -187,7 +205,7 @@ public class CorsAnalyzer {
                                   int permissiveCorsFileCount,
                                   boolean hasCorsConfig,
                                   boolean hasSpringCorsConfig,
-                                  boolean hasPermissiveOrigins) {
+                                  boolean hasPermissiveOrigins, String schemaVersion) {
             this.findings = findings;
             this.crossOriginClassCount = crossOriginClassCount;
             this.corsConfigClassCount = corsConfigClassCount;
@@ -195,6 +213,7 @@ public class CorsAnalyzer {
             this.hasCorsConfig = hasCorsConfig;
             this.hasSpringCorsConfig = hasSpringCorsConfig;
             this.hasPermissiveOrigins = hasPermissiveOrigins;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<CorsFinding> findings() { return findings; }
@@ -220,9 +239,12 @@ public class CorsAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== CORS Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Classes with @CrossOrigin: ").append(crossOriginClassCount).append("\n");
             sb.append("Classes with CorsConfiguration: ").append(corsConfigClassCount).append("\n");
             sb.append("Files with permissive origins (*): ").append(permissiveCorsFileCount).append("\n");

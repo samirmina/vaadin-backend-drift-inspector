@@ -57,7 +57,7 @@ class CliIntegrationTest {
                 String remaining = reader.readLine();
                 return remaining;
             }
-            Thread.sleep(50);
+            Thread.onSpinWait();
         }
         return null;
     }

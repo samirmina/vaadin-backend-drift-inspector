@@ -11,6 +11,7 @@ import com.backendmcp.model.OpenApiDriftReport;
 import com.backendmcp.model.OpenApiSpec;
 import com.backendmcp.vaadin.VaadinAnalyzer;
 import com.backendmcp.vaadin.VaadinModel;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,9 +22,13 @@ import java.util.Map;
 
 /**
  * Consolidated OpenAPI/Swagger analysis MCP tool.
+ * <p>
+ * Overlap isolation: overlaps with Specmatic/Swagger MCP for contract/spec workflows.
+ * Disabled by default; enable with mcp.tools.overlap.enabled=true.
  * Replaces: analyze_openapi, analyze_openapi_drift, generate_openapi (from GeneratorToolsConfig)
  */
 @Configuration
+@ConditionalOnProperty(prefix = "mcp.tools.overlap", name = "enabled", havingValue = "true", matchIfMissing = false)
 public class OpenApiConsolidatedConfig {
 
     @Bean
@@ -67,7 +72,7 @@ public class OpenApiConsolidatedConfig {
                             BackendModel backendModel = new BackendAnalyzer(backend).analyze(backend);
                             VaadinModel vaadinModel = new VaadinAnalyzer().analyze(Paths.get(vaadinRoot));
                             java.util.List<com.backendmcp.model.OpenApiDrift> drifts =
-                                    new OpenApiDriftAnalyzer().analyze(backendModel, spec, vaadinModel);
+                                    new OpenApiDriftAnalyzer().analyze(backendModel, spec, vaadinModel, config);
                             OpenApiDriftReport report = OpenApiDriftReport.fromDrifts(drifts);
                             sb.append(openApiDriftSummary(report));
                         }

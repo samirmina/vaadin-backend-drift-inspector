@@ -42,7 +42,12 @@ public class ResponseStandardAnalyzer {
     private static final Pattern CONTROLLER_PATTERN =
         Pattern.compile("@RestController|@Controller");
 
-    public ResponseStandardAnalysisResult analyze(Path backendRoot) {
+        public ResponseStandardAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public ResponseStandardAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<ResponseStandardFinding> findings = new ArrayList<>();
         List<String> controllerClasses = new ArrayList<>();
         List<String> classesWithResponseEntity = new ArrayList<>();
@@ -144,8 +149,10 @@ public class ResponseStandardAnalyzer {
             ));
         }
 
-        return new ResponseStandardAnalysisResult(
-            findings,
+                List<ResponseStandardFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new ResponseStandardAnalysisResult(
+            filteredFindings,
             controllerClasses.size(),
             classesWithResponseEntity.size(),
             classesWithResponseBody.size(),
@@ -188,6 +195,18 @@ public class ResponseStandardAnalyzer {
         private final int rawExceptionClassCount;
         private final boolean hasProblemDetail;
         private final boolean hasGlobalExceptionHandler;
+        private final String schemaVersion;
+
+                public ResponseStandardAnalysisResult(List<ResponseStandardFinding> findings,
+                                              int controllerCount,
+                                              int responseEntityCount,
+                                              int responseBodyCount,
+                                              int responseStatusCount,
+                                              int rawExceptionClassCount,
+                                              boolean hasProblemDetail,
+                                              boolean hasGlobalExceptionHandler) {
+            this(findings, controllerCount, responseEntityCount, responseBodyCount, responseStatusCount, rawExceptionClassCount, hasProblemDetail, hasGlobalExceptionHandler, "2.0");
+        }
 
         public ResponseStandardAnalysisResult(List<ResponseStandardFinding> findings,
                                               int controllerCount,
@@ -196,7 +215,7 @@ public class ResponseStandardAnalyzer {
                                               int responseStatusCount,
                                               int rawExceptionClassCount,
                                               boolean hasProblemDetail,
-                                              boolean hasGlobalExceptionHandler) {
+                                              boolean hasGlobalExceptionHandler, String schemaVersion) {
             this.findings = findings;
             this.controllerCount = controllerCount;
             this.responseEntityCount = responseEntityCount;
@@ -205,6 +224,7 @@ public class ResponseStandardAnalyzer {
             this.rawExceptionClassCount = rawExceptionClassCount;
             this.hasProblemDetail = hasProblemDetail;
             this.hasGlobalExceptionHandler = hasGlobalExceptionHandler;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<ResponseStandardFinding> findings() { return findings; }
@@ -231,9 +251,12 @@ public class ResponseStandardAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Response Standard Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Controllers: ").append(controllerCount).append("\n");
             sb.append("Classes with ResponseEntity: ").append(responseEntityCount).append("\n");
             sb.append("Classes with @ResponseBody: ").append(responseBodyCount).append("\n");

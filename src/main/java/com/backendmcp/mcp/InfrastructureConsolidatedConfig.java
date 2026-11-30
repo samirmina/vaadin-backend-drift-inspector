@@ -24,6 +24,7 @@ import com.backendmcp.ui.VaadinUITester;
 import com.backendmcp.ui.VaadinUITestResult;
 import com.backendmcp.vaadin.VaadinAnalyzer;
 import com.backendmcp.vaadin.VaadinModel;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -348,6 +349,7 @@ public class InfrastructureConsolidatedConfig {
     }
 
     @Bean
+    @ConditionalOnProperty(prefix = "mcp.tools.overlap", name = "enabled", havingValue = "true", matchIfMissing = false)
     public ToolCallback testVaadinUI() {
         return McpToolsConfig.tool("test_vaadin_ui",
                 "Run Playwright-based smoke tests against a running Vaadin application.",

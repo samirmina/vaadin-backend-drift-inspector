@@ -1,7 +1,9 @@
 package com.backendmcp.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
+import java.util.List;
 
 @JsonAutoDetect(fieldVisibility = Visibility.ANY, getterVisibility = Visibility.NONE, isGetterVisibility = Visibility.NONE)
 public class OpenApiDrift {
@@ -14,10 +16,29 @@ public class OpenApiDrift {
     private final String openApiPath;
     private final String vaadinPath;
     private final java.util.Map<String, String> details;
+    private final String confidence;
+    private final String ruleId;
+    private final List<String> evidence;
+    private final java.util.Map<String, String> metadata;
 
     public OpenApiDrift(DriftType type, Severity severity, String location, String description,
                         String recommendation, String controllerEndpoint, String openApiPath, String vaadinPath,
                         java.util.Map<String, String> details) {
+        this(type, severity, location, description, recommendation, controllerEndpoint, openApiPath, vaadinPath,
+                details, "MEDIUM", type == null ? "OPENAPI_DRIFT" : type.name(), List.of(), java.util.Map.of());
+    }
+
+    public OpenApiDrift(DriftType type, Severity severity, String location, String description,
+                        String recommendation, String controllerEndpoint, String openApiPath, String vaadinPath,
+                        java.util.Map<String, String> details, String confidence, String ruleId, List<String> evidence) {
+        this(type, severity, location, description, recommendation, controllerEndpoint, openApiPath, vaadinPath,
+                details, confidence, ruleId, evidence, java.util.Map.of());
+    }
+
+    public OpenApiDrift(DriftType type, Severity severity, String location, String description,
+                        String recommendation, String controllerEndpoint, String openApiPath, String vaadinPath,
+                        java.util.Map<String, String> details, String confidence, String ruleId, List<String> evidence,
+                        java.util.Map<String, String> metadata) {
         this.type = type;
         this.severity = severity;
         this.location = location;
@@ -26,7 +47,11 @@ public class OpenApiDrift {
         this.controllerEndpoint = controllerEndpoint;
         this.openApiPath = openApiPath;
         this.vaadinPath = vaadinPath;
-        this.details = details;
+        this.details = details == null ? java.util.Map.of() : java.util.Map.copyOf(details);
+        this.confidence = confidence;
+        this.ruleId = ruleId;
+        this.evidence = evidence == null ? List.of() : List.copyOf(evidence);
+        this.metadata = metadata == null ? java.util.Map.of() : java.util.Map.copyOf(metadata);
     }
 
     public enum DriftType {
@@ -88,6 +113,13 @@ public class OpenApiDrift {
     public String openApiPath() { return openApiPath; }
     public String vaadinPath() { return vaadinPath; }
     public java.util.Map<String, String> details() { return details; }
+    public String confidence() { return confidence; }
+    @JsonProperty("schemaVersion")
+    public String schemaVersion() { return "2.0"; }
+
+    public String ruleId() { return ruleId; }
+    public List<String> evidence() { return evidence; }
+    public java.util.Map<String, String> metadata() { return metadata; }
 
     @Override
     public String toString() {
@@ -99,6 +131,8 @@ public class OpenApiDrift {
                 ", controllerEndpoint='" + controllerEndpoint + '\'' +
                 ", openApiPath='" + openApiPath + '\'' +
                 ", vaadinPath='" + vaadinPath + '\'' +
+                ", confidence='" + confidence + '\'' +
+                ", ruleId='" + ruleId + '\'' +
                 '}';
     }
 }

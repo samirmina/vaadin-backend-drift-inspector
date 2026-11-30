@@ -1,5 +1,7 @@
 package com.backendmcp.mcp;
 
+import com.backendmcp.config.ConfigLoader;
+import com.backendmcp.config.DriftInspectorConfig;
 import com.backendmcp.platform.TargetProject;
 import com.backendmcp.security.SecurityDeepScanAnalyzer;
 import com.backendmcp.security.SecurityDeepScanReport;
@@ -46,6 +48,7 @@ public class SecurityConsolidatedConfig {
                         projectsToAnalyze = List.of(new TargetProject(backendRoot, null, backendRoot.getFileName().toString(), "unknown", List.of(), Map.of(), List.of()));
                     }
                     
+                    DriftInspectorConfig config = ConfigLoader.load(Paths.get(configFile));
                     List<Map<String, Object>> allResults = new ArrayList<>();
                     
                     for (TargetProject project : projectsToAnalyze) {
@@ -62,7 +65,7 @@ public class SecurityConsolidatedConfig {
                         
                         if (mode.equals("intent") || mode.equals("both")) {
                             SecurityIntentAnalyzer intentAnalyzer = new SecurityIntentAnalyzer(projectPath);
-                            SecurityIntentReport intentReport = intentAnalyzer.analyze(projectPath);
+                            SecurityIntentReport intentReport = intentAnalyzer.analyze(projectPath, config);
                             StringBuilder intentSb = new StringBuilder();
                             intentSb.append("=== Security Intent Analysis ===\n");
                             intentSb.append("Total findings: ").append(intentReport.getTotalFindings()).append("\n");
@@ -81,7 +84,7 @@ public class SecurityConsolidatedConfig {
                         
                         if (mode.equals("deep") || mode.equals("both")) {
                             SecurityDeepScanAnalyzer deepAnalyzer = new SecurityDeepScanAnalyzer();
-                            com.backendmcp.security.SecurityDeepScanReport deepReport = deepAnalyzer.analyze(projectPath);
+                            com.backendmcp.security.SecurityDeepScanReport deepReport = deepAnalyzer.analyze(projectPath, config);
                             StringBuilder deepSb = new StringBuilder();
                             deepSb.append("=== Security Deep Scan ===\n");
                             deepSb.append("Total findings: ").append(deepReport.getTotalFindings()).append("\n");

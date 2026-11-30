@@ -1,0 +1,17 @@
+{
+  "deadClasses" : [ ],
+  "deadMethods" : [ ],
+  "deadLines" : [ ],
+  "totalClasses" : 0,
+  "coveredClasses" : 0,
+  "totalMethods" : 0,
+  "coveredMethods" : 0,
+  "totalLines" : 0,
+  "coveredLines" : 0,
+  "classCoveragePercent" : 0.0,
+  "methodCoveragePercent" : 0.0,
+  "lineCoveragePercent" : 0.0,
+  "error" : null,
+  "sufficientlyCovered" : true,
+  "schemaVersion" : "2.0"
+}

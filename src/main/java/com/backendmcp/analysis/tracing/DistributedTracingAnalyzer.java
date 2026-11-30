@@ -44,7 +44,12 @@ public class DistributedTracingAnalyzer {
     private static final Pattern REST_CALL_WITHOUT_SPAN =
         Pattern.compile("(restTemplate|webClient)\\.(get|post|put|delete|patch|exchange)\\s*\\(");
 
-    public DistributedTracingAnalysisResult analyze(Path backendRoot) {
+        public DistributedTracingAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public DistributedTracingAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<TracingFinding> findings = new ArrayList<>();
         AtomicInteger spansFound = new AtomicInteger(0);
         AtomicInteger servicesWithoutTracing = new AtomicInteger(0);
@@ -152,8 +157,10 @@ public class DistributedTracingAnalyzer {
             throw new RuntimeException("Failed to walk backend directory: " + backendRoot, e);
         }
 
-        return new DistributedTracingAnalysisResult(
-            findings,
+                List<TracingFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new DistributedTracingAnalysisResult(
+            filteredFindings,
             spansFound.get(),
             servicesWithoutTracing.get(),
             missingTraceId.get(),
@@ -199,6 +206,18 @@ public class DistributedTracingAnalyzer {
         private final int missingSampling;
         private final int missingExporter;
         private final boolean otelPresent;
+        private final String schemaVersion;
+
+                public DistributedTracingAnalysisResult(List<TracingFinding> findings,
+                                                int spansFound,
+                                                int servicesWithoutTracing,
+                                                int missingTraceId,
+                                                int missingBaggage,
+                                                int missingSampling,
+                                                int missingExporter,
+                                                boolean otelPresent) {
+            this(findings, spansFound, servicesWithoutTracing, missingTraceId, missingBaggage, missingSampling, missingExporter, otelPresent, "2.0");
+        }
 
         public DistributedTracingAnalysisResult(List<TracingFinding> findings,
                                                 int spansFound,
@@ -207,7 +226,7 @@ public class DistributedTracingAnalyzer {
                                                 int missingBaggage,
                                                 int missingSampling,
                                                 int missingExporter,
-                                                boolean otelPresent) {
+                                                boolean otelPresent, String schemaVersion) {
             this.findings = findings;
             this.spansFound = spansFound;
             this.servicesWithoutTracing = servicesWithoutTracing;
@@ -216,6 +235,7 @@ public class DistributedTracingAnalyzer {
             this.missingSampling = missingSampling;
             this.missingExporter = missingExporter;
             this.otelPresent = otelPresent;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<TracingFinding> findings() { return findings; }
@@ -241,9 +261,12 @@ public class DistributedTracingAnalyzer {
         public boolean otelPresent() { return otelPresent; }
         public boolean hasMedium() { return mediumCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Distributed Tracing Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("OpenTelemetry/Sleuth present: ").append(otelPresent).append("\n");
             sb.append("Spans found: ").append(spansFound).append("\n");
             sb.append("Services without tracing: ").append(servicesWithoutTracing).append("\n");

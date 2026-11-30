@@ -39,13 +39,24 @@ Configure an MCP client (e.g. Kilo / Claude Desktop style stdio config):
 }
 ```
 
+Enable isolated overlap tools only when needed:
+
+```bash
+java -Dmcp.tools.overlap.enabled=true -jar target/vaadin-backend-drift-inspector-1.0.0-SNAPSHOT.jar
+```
+
 ### Capabilities (as registered in code)
-- **Tools:** 94 `ToolCallback` tool beans in `src/main/java/com/backendmcp/mcp` (94 distinct tool names registered via `tool(...)`/definitions), covering drift, Vaadin/backend analysis, security, architecture, dataflow, OpenAPI, pipelines, dependencies, generation, verification, platform/build/test, cache/config/trace, and related analysis domains.
+- **Tools:** 94 `ToolCallback` tool registrations in `src/main/java/com/backendmcp/mcp` (94 distinct `tool(...)` names). **Default runtime (`mcp.tools.overlap.enabled=false`): 81 tools**; 13 overlapping tools are isolated/disabled by default and can be re-enabled with `mcp.tools.overlap.enabled=true`. Coverage includes drift, Vaadin/backend analysis, security, architecture, dataflow, OpenAPI, pipelines, dependencies, generation, verification, platform/build/test, cache/config/trace, and related analysis domains.
+- **Overlap isolation (default off):** `security_scan`, `security_deep_scan`, `scan_dependency_vulnerabilities`, `scan_license_compliance`, `analyze_code_quality`, `analyze_api_versioning`, `analyze_backward_compat`, `analyze_actuator_exposure`, `analyze_swagger_exposure`, `analyze_interceptors_filters`, `analyze_openapi`, `generate_openapi`, `test_vaadin_ui`.
 - **Resources:** template resources for drift/security/openapi/navigation/user-flow/capability/dataflow/project/module views (`mcp/resources/ResourcesConfig`).
 - **Prompts:** `analyze-drift`, `security-review`, `openapi-drift-review`, `architecture-review`, `dead-code-scan` (`mcp/prompts/PromptsConfig`).
 - **Transports/config:** `mcp.transport=stdio` by default; HTTP/SSE endpoints exist (`/mcp`, `/mcp/sse`). See `docs/mcp-contract.md` and `docs/security-operations.md`.
 
 > **Note:** Previous README revisions described a picocli `--cli` mode and CLI flags; that interface is **not implemented/wired** in the current runtime. Use MCP tools/resources/prompts over stdio for analysis workflows.
+
+## Drift report schema v2
+
+`analyze_drift`/drift report JSON emits `schemaVersion: "2.0"` and additive finding fields: `confidence`, `ruleId`, `evidence`, and `metadata` (where applicable). Precision controls are configured in `drift-inspector.yaml` under `precision` (`minSeverity`, `minConfidence`, `includeRuleIds`, `excludeRuleIds`); defaults are inclusive.
 
 ## Configuration
 
@@ -75,7 +86,7 @@ Configure an MCP client (e.g. Kilo / Claude Desktop style stdio config):
 - `McpContractSmokeTest` — 4 tests, 0 failures, 0 errors.
 - Existing `target/surefire-reports` snapshot in workspace (not rerun this turn): **394 report files, 2986 tests, 0 failures, 0 errors, 0 skipped**. Treat as historical workspace evidence; rerun `mvn -B -ntp test` for a fresh full-suite claim.
 - JaCoCo XML report currently present but empty (`target/site/jacoco/jacoco.xml`, 0 bytes) — **Not measured**. Do not cite coverage percentages until regenerated from a real test+report run.
-- MCP tool registration count: **94** distinct `McpToolsConfig.tool(...)` names in `src/main/java/com/backendmcp/mcp` (code-verified 2026-11-28).
+- MCP tool registration count: **94** distinct `McpToolsConfig.tool(...)` names in `src/main/java/com/backendmcp/mcp`; default runtime exposes **81** with `mcp.tools.overlap.enabled=false` (13 overlap tools opt-in). Code-verified 2026-11-29.
 
 ## Kilo Startup Verification (smoke test)
 

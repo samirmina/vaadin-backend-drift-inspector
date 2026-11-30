@@ -1,6 +1,7 @@
 package com.backendmcp.vaadin;
 
-import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;import java.util.List;
 
 /**
  * Result of accessibility analysis for Vaadin views.
@@ -14,6 +15,9 @@ public record VaadinAccessibilityReport(
     int mediumIssues,
     int lowIssues
 ) {
+    @JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
+
     public boolean hasIssues() {
         return totalIssues > 0;
     }
@@ -21,6 +25,7 @@ public record VaadinAccessibilityReport(
     public String toSummary() {
         StringBuilder sb = new StringBuilder();
         sb.append("=== Vaadin Accessibility Analysis Report ===\n");
+        sb.append("Schema Version: ").append(schemaVersion()).append("\n");
         sb.append("Views analyzed: ").append(totalViewsAnalyzed).append("\n");
         sb.append("Total accessibility issues: ").append(totalIssues).append("\n");
         sb.append("  Critical: ").append(criticalIssues).append("\n");

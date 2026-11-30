@@ -50,7 +50,12 @@ public class AuditingSoftDeleteAnalyzer {
     private static final Pattern LAST_MODIFIED_DATE_FIELD_PATTERN =
         Pattern.compile("lastModifiedDate|lastModifiedAt|updatedDate|updatedAt");
 
-    public AuditingSoftDeleteAnalysisResult analyze(Path backendRoot) {
+        public AuditingSoftDeleteAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public AuditingSoftDeleteAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<AuditingSoftDeleteFinding> findings = new ArrayList<>();
         List<String> entityClasses = new ArrayList<>();
         List<String> entitiesWithoutAuditDate = new ArrayList<>();
@@ -154,8 +159,10 @@ public class AuditingSoftDeleteAnalyzer {
             ));
         }
 
-        return new AuditingSoftDeleteAnalysisResult(
-            findings,
+                List<AuditingSoftDeleteFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new AuditingSoftDeleteAnalysisResult(
+            filteredFindings,
             entityClasses.size(),
             entitiesWithoutAuditDate.size(),
             entitiesWithoutAuditBy.size(),
@@ -196,6 +203,17 @@ public class AuditingSoftDeleteAnalyzer {
         private final int entitiesWithoutSoftDeleteCount;
         private final boolean hasEnableJpaAuditing;
         private final boolean hasAuditorAware;
+        private final String schemaVersion;
+
+                public AuditingSoftDeleteAnalysisResult(List<AuditingSoftDeleteFinding> findings,
+                                                int entityCount,
+                                                int entitiesWithoutAuditDateCount,
+                                                int entitiesWithoutAuditByCount,
+                                                int entitiesWithoutSoftDeleteCount,
+                                                boolean hasEnableJpaAuditing,
+                                                boolean hasAuditorAware) {
+            this(findings, entityCount, entitiesWithoutAuditDateCount, entitiesWithoutAuditByCount, entitiesWithoutSoftDeleteCount, hasEnableJpaAuditing, hasAuditorAware, "2.0");
+        }
 
         public AuditingSoftDeleteAnalysisResult(List<AuditingSoftDeleteFinding> findings,
                                                 int entityCount,
@@ -203,7 +221,7 @@ public class AuditingSoftDeleteAnalyzer {
                                                 int entitiesWithoutAuditByCount,
                                                 int entitiesWithoutSoftDeleteCount,
                                                 boolean hasEnableJpaAuditing,
-                                                boolean hasAuditorAware) {
+                                                boolean hasAuditorAware, String schemaVersion) {
             this.findings = findings;
             this.entityCount = entityCount;
             this.entitiesWithoutAuditDateCount = entitiesWithoutAuditDateCount;
@@ -211,6 +229,7 @@ public class AuditingSoftDeleteAnalyzer {
             this.entitiesWithoutSoftDeleteCount = entitiesWithoutSoftDeleteCount;
             this.hasEnableJpaAuditing = hasEnableJpaAuditing;
             this.hasAuditorAware = hasAuditorAware;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<AuditingSoftDeleteFinding> findings() { return findings; }
@@ -236,9 +255,12 @@ public class AuditingSoftDeleteAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Auditing & Soft Delete Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Entities: ").append(entityCount).append("\n");
             sb.append("Entities without audit date fields: ").append(entitiesWithoutAuditDateCount).append("\n");
             sb.append("Entities without audit by fields: ").append(entitiesWithoutAuditByCount).append("\n");

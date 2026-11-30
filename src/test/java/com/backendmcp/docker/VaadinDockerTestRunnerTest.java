@@ -188,7 +188,9 @@ class VaadinDockerTestRunnerTest {
         @SuppressWarnings("unchecked")
         List<String> logs = (List<String>) f.get(runner);
         long deadline = System.currentTimeMillis() + 2000;
-        while (logs.isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(20);
+        while (logs.isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.onSpinWait();
+        }
         assertFalse(logs.isEmpty());
     }
 

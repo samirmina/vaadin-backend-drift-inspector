@@ -43,7 +43,12 @@ public class DockerfileK8sAnalyzer {
     private static final Pattern DOCKER_COMPOSE_HEALTHCHECK =
         Pattern.compile("healthcheck:", Pattern.CASE_INSENSITIVE);
 
-    public DockerfileK8sAnalysisResult analyze(Path backendRoot) {
+        public DockerfileK8sAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public DockerfileK8sAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<InfrastructureFinding> findings = new ArrayList<>();
         AtomicInteger dockerfileIssues = new AtomicInteger(0);
         AtomicInteger k8sIssues = new AtomicInteger(0);
@@ -185,8 +190,10 @@ public class DockerfileK8sAnalyzer {
             throw new RuntimeException("Failed to walk backend directory: " + backendRoot, e);
         }
 
-        return new DockerfileK8sAnalysisResult(
-            findings,
+                List<InfrastructureFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new DockerfileK8sAnalysisResult(
+            filteredFindings,
             dockerfileIssues.get(),
             k8sIssues.get(),
             dockerComposeIssues.get(),
@@ -223,17 +230,27 @@ public class DockerfileK8sAnalyzer {
         private final int k8sIssues;
         private final int dockerComposeIssues;
         private final int totalFilesScanned;
+        private final String schemaVersion;
+
+                public DockerfileK8sAnalysisResult(List<InfrastructureFinding> findings,
+                                           int dockerfileIssues,
+                                           int k8sIssues,
+                                           int dockerComposeIssues,
+                                           int totalFilesScanned) {
+            this(findings, dockerfileIssues, k8sIssues, dockerComposeIssues, totalFilesScanned, "2.0");
+        }
 
         public DockerfileK8sAnalysisResult(List<InfrastructureFinding> findings,
                                            int dockerfileIssues,
                                            int k8sIssues,
                                            int dockerComposeIssues,
-                                           int totalFilesScanned) {
+                                           int totalFilesScanned, String schemaVersion) {
             this.findings = findings;
             this.dockerfileIssues = dockerfileIssues;
             this.k8sIssues = k8sIssues;
             this.dockerComposeIssues = dockerComposeIssues;
             this.totalFilesScanned = totalFilesScanned;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<InfrastructureFinding> findings() { return findings; }
@@ -257,9 +274,12 @@ public class DockerfileK8sAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Dockerfile & Kubernetes Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Files scanned: ").append(totalFilesScanned).append("\n");
             sb.append("Dockerfile issues: ").append(dockerfileIssues).append("\n");
             sb.append("Kubernetes issues: ").append(k8sIssues).append("\n");

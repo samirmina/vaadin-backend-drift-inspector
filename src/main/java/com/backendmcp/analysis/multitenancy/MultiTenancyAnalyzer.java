@@ -42,7 +42,12 @@ public class MultiTenancyAnalyzer {
     private static final Pattern QUERY_WITHOUT_TENANT =
         Pattern.compile("@Query\\s*\\(\\s*[\"'](?i)select[^\"']*[\"']");
 
-    public MultiTenancyAnalysisResult analyze(Path backendRoot) {
+        public MultiTenancyAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public MultiTenancyAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<MultiTenancyFinding> findings = new ArrayList<>();
         AtomicInteger tenantContextsFound = new AtomicInteger(0);
         AtomicInteger repositoriesWithoutTenant = new AtomicInteger(0);
@@ -139,8 +144,10 @@ public class MultiTenancyAnalyzer {
             throw new RuntimeException("Failed to walk backend directory: " + backendRoot, e);
         }
 
-        return new MultiTenancyAnalysisResult(
-            findings,
+                List<MultiTenancyFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new MultiTenancyAnalysisResult(
+            filteredFindings,
             tenantContextsFound.get(),
             repositoriesWithoutTenant.get(),
             missingTenantResolver.get(),
@@ -184,6 +191,17 @@ public class MultiTenancyAnalyzer {
         private final int hardcodedTenantIds;
         private final int crossTenantLeakRisks;
         private final boolean multitenancyPresent;
+        private final String schemaVersion;
+
+                public MultiTenancyAnalysisResult(List<MultiTenancyFinding> findings,
+                                          int tenantContextsFound,
+                                          int repositoriesWithoutTenant,
+                                          int missingTenantResolver,
+                                          int hardcodedTenantIds,
+                                          int crossTenantLeakRisks,
+                                          boolean multitenancyPresent) {
+            this(findings, tenantContextsFound, repositoriesWithoutTenant, missingTenantResolver, hardcodedTenantIds, crossTenantLeakRisks, multitenancyPresent, "2.0");
+        }
 
         public MultiTenancyAnalysisResult(List<MultiTenancyFinding> findings,
                                           int tenantContextsFound,
@@ -191,7 +209,7 @@ public class MultiTenancyAnalyzer {
                                           int missingTenantResolver,
                                           int hardcodedTenantIds,
                                           int crossTenantLeakRisks,
-                                          boolean multitenancyPresent) {
+                                          boolean multitenancyPresent, String schemaVersion) {
             this.findings = findings;
             this.tenantContextsFound = tenantContextsFound;
             this.repositoriesWithoutTenant = repositoriesWithoutTenant;
@@ -199,6 +217,7 @@ public class MultiTenancyAnalyzer {
             this.hardcodedTenantIds = hardcodedTenantIds;
             this.crossTenantLeakRisks = crossTenantLeakRisks;
             this.multitenancyPresent = multitenancyPresent;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<MultiTenancyFinding> findings() { return findings; }
@@ -218,9 +237,12 @@ public class MultiTenancyAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Multi-Tenancy Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Multi-tenancy present: ").append(multitenancyPresent).append("\n");
             sb.append("Tenant contexts found: ").append(tenantContextsFound).append("\n");
             sb.append("Repositories without tenant filter: ").append(repositoriesWithoutTenant).append("\n");

@@ -1,6 +1,7 @@
 package com.backendmcp.vaadin;
 
-import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;import java.util.List;
 
 /**
  * Result of layout fix generation for Vaadin views.
@@ -14,9 +15,13 @@ public record VaadinLayoutFixResult(
     int mediumFixes,
     int lowFixes
 ) {
+        @JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
+
     public String toSummary() {
         StringBuilder sb = new StringBuilder();
         sb.append("=== Vaadin Layout Fix Generation Report ===\n");
+            sb.append("Schema Version: ").append(schemaVersion()).append("\n");
         sb.append("Views processed: ").append(totalViewsProcessed).append("\n");
         sb.append("Total fixes applied: ").append(totalFixesApplied).append("\n");
         sb.append("  Critical: ").append(criticalFixes).append("\n");

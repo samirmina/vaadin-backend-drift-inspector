@@ -1,0 +1,8 @@
+{
+  "success" : false,
+  "errorMessage" : "err",
+  "results" : { },
+  "duration" : 0.0,
+  "reportPath" : null,
+  "schemaVersion" : "2.0"
+}

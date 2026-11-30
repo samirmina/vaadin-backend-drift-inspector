@@ -1,5 +1,6 @@
 package com.backendmcp.security;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.ArrayList;
@@ -129,6 +130,9 @@ public class SemgrepSecurityRunner {
     }
 
     public static class SemgrepFinding {
+        @JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
+
         private String ruleId;
         private String severity;
         private String message;

@@ -48,7 +48,9 @@ public class TracingTransformer extends org.objectweb.asm.ClassVisitor {
             cr.accept(transformer, ClassReader.EXPAND_FRAMES);
             return cw.toByteArray();
         } catch (Exception e) {
-            log.warn("[TracingTransformer] Failed to transform {}: {}", className, e.getMessage());
+            String msg = "[TracingTransformer] Failed to transform " + className + ": " + e.getMessage();
+            log.warn(msg);
+            System.err.println(msg);
             return classfileBuffer;
         }
     }

@@ -40,7 +40,12 @@ public class HealthAnalyzer {
     private static final Pattern CUSTOM_HEALTH_INDICATOR_PATTERN =
         Pattern.compile("@Component.*\\n.*implements\\s+HealthIndicator");
 
-    public HealthAnalysisResult analyze(Path backendRoot) {
+        public HealthAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public HealthAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<HealthFinding> findings = new ArrayList<>();
         List<String> customHealthIndicators = new ArrayList<>();
         List<String> sensitiveEndpoints = new ArrayList<>();
@@ -187,8 +192,10 @@ public class HealthAnalyzer {
             ));
         }
 
-        return new HealthAnalysisResult(
-            findings,
+                List<HealthFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new HealthAnalysisResult(
+            filteredFindings,
             customHealthIndicators.size(),
             sensitiveEndpoints.size(),
             hasActuatorDep.get(),
@@ -231,6 +238,18 @@ public class HealthAnalyzer {
         private final boolean hasManagementEndpointsConfig;
         private final boolean hasHealthEndpointConfig;
         private final boolean hasEndpointExposureConfig;
+        private final String schemaVersion;
+
+                public HealthAnalysisResult(List<HealthFinding> findings,
+                                    int customHealthIndicatorCount,
+                                    int sensitiveEndpointCount,
+                                    boolean hasActuatorDep,
+                                    boolean hasHealthIndicator,
+                                    boolean hasManagementEndpointsConfig,
+                                    boolean hasHealthEndpointConfig,
+                                    boolean hasEndpointExposureConfig) {
+            this(findings, customHealthIndicatorCount, sensitiveEndpointCount, hasActuatorDep, hasHealthIndicator, hasManagementEndpointsConfig, hasHealthEndpointConfig, hasEndpointExposureConfig, "2.0");
+        }
 
         public HealthAnalysisResult(List<HealthFinding> findings,
                                     int customHealthIndicatorCount,
@@ -239,7 +258,7 @@ public class HealthAnalyzer {
                                     boolean hasHealthIndicator,
                                     boolean hasManagementEndpointsConfig,
                                     boolean hasHealthEndpointConfig,
-                                    boolean hasEndpointExposureConfig) {
+                                    boolean hasEndpointExposureConfig, String schemaVersion) {
             this.findings = findings;
             this.customHealthIndicatorCount = customHealthIndicatorCount;
             this.sensitiveEndpointCount = sensitiveEndpointCount;
@@ -248,6 +267,7 @@ public class HealthAnalyzer {
             this.hasManagementEndpointsConfig = hasManagementEndpointsConfig;
             this.hasHealthEndpointConfig = hasHealthEndpointConfig;
             this.hasEndpointExposureConfig = hasEndpointExposureConfig;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<HealthFinding> findings() { return findings; }
@@ -274,9 +294,12 @@ public class HealthAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Health Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Has actuator dependency: ").append(hasActuatorDep).append("\n");
             sb.append("Custom HealthIndicators: ").append(customHealthIndicatorCount).append("\n");
             sb.append("Has management endpoints config: ").append(hasManagementEndpointsConfig).append("\n");

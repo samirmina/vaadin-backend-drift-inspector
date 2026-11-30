@@ -16,6 +16,8 @@ public class ConfigLoader {
 
     private static final ObjectMapper YAML_MAPPER = new ObjectMapper(new YAMLFactory());
     private static final Set<String> VALID_SEVERITIES = Set.of("LOW", "MEDIUM", "HIGH", "CRITICAL");
+    private static final Set<String> VALID_SEVERITY_WITH_INFO = Set.of("INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL");
+    private static final Set<String> VALID_CONFIDENCES = Set.of("LOW", "MEDIUM", "HIGH");
     private static final Set<String> VALID_FORMATS = Set.of("JSON", "TEXT", "MERMAID");
 
     public static DriftInspectorConfig load(Path configFile) {
@@ -57,6 +59,18 @@ public class ConfigLoader {
         validateCoverageThreshold("coverageThreshold.minMethodCoveragePercent", config.coverageThreshold.minMethodCoveragePercent, errors);
         validateCoverageThreshold("coverageThreshold.minClassCoveragePercent", config.coverageThreshold.minClassCoveragePercent, errors);
 
+        if (config.precision == null) {
+            config.precision = new DriftInspectorConfig.PrecisionConfig();
+        }
+        if (config.precision.minSeverity == null || !VALID_SEVERITY_WITH_INFO.contains(config.precision.minSeverity.toUpperCase())) {
+            errors.add("precision.minSeverity must be one of: " + VALID_SEVERITY_WITH_INFO);
+        }
+        if (config.precision.minConfidence == null || !VALID_CONFIDENCES.contains(config.precision.minConfidence.toUpperCase())) {
+            errors.add("precision.minConfidence must be one of: " + VALID_CONFIDENCES);
+        }
+        if (config.precision.includeRuleIds == null) config.precision.includeRuleIds = new ArrayList<>();
+        if (config.precision.excludeRuleIds == null) config.precision.excludeRuleIds = new ArrayList<>();
+
         if (!errors.isEmpty()) {
             StringBuilder sb = new StringBuilder("Config validation failed for ").append(configFile).append(":\n");
             for (String error : errors) {
@@ -71,6 +85,8 @@ public class ConfigLoader {
         config.severity.SERVICE_METHOD = config.severity.SERVICE_METHOD.toUpperCase();
         config.severity.CONTROLLER_ENDPOINT = config.severity.CONTROLLER_ENDPOINT.toUpperCase();
         config.output.format = config.output.format.toUpperCase();
+        config.precision.minSeverity = config.precision.minSeverity.toUpperCase();
+        config.precision.minConfidence = config.precision.minConfidence.toUpperCase();
     }
 
     private static void validateCoverageThreshold(String fieldName, double value, List<String> errors) {

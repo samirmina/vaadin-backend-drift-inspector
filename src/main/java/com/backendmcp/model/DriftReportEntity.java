@@ -50,6 +50,9 @@ public class DriftReportEntity {
     @Column(name = "openapi_drifts_count", nullable = false)
     private Integer openApiDriftsCount = 0;
 
+    @Column(name = "schema_version", nullable = false)
+    private String schemaVersion = "2.0";
+
     @Column(name = "total_endpoints", nullable = false)
     private Integer totalEndpoints = 0;
 
@@ -98,6 +101,9 @@ public class DriftReportEntity {
 
     public Integer getOpenApiDriftsCount() { return openApiDriftsCount; }
     public void setOpenApiDriftsCount(Integer openApiDriftsCount) { this.openApiDriftsCount = openApiDriftsCount; }
+
+    public String getSchemaVersion() { return schemaVersion; }
+    public void setSchemaVersion(String schemaVersion) { this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion; }
 
     public Integer getTotalEndpoints() { return totalEndpoints; }
     public void setTotalEndpoints(Integer totalEndpoints) { this.totalEndpoints = totalEndpoints; }

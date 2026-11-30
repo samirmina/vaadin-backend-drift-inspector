@@ -483,6 +483,7 @@ public class ResourcesConfig {
     private static String dataflowReportText(DataFlowReport report) {
         StringBuilder sb = new StringBuilder();
         sb.append("=== Data Flow Analysis Report ===\n");
+        sb.append("Schema Version: ").append(report.getSchemaVersion()).append("\n");
         sb.append("Total traces: ").append(report.getTotalTraces()).append("\n");
         sb.append("Total issues: ").append(report.getTotalIssues()).append("\n");
         sb.append("Critical: ").append(report.getCriticalCount()).append("\n");

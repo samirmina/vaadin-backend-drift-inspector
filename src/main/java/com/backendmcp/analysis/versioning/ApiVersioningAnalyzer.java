@@ -40,7 +40,12 @@ public class ApiVersioningAnalyzer {
     private static final Pattern REQUEST_MAPPING_PATTERN =
         Pattern.compile("@RequestMapping|@GetMapping|@PostMapping|@PutMapping|@DeleteMapping");
 
-    public ApiVersioningAnalysisResult analyze(Path backendRoot) {
+        public ApiVersioningAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public ApiVersioningAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<ApiVersioningFinding> findings = new ArrayList<>();
         List<String> controllerClasses = new ArrayList<>();
         List<String> controllersWithVersion = new ArrayList<>();
@@ -143,8 +148,10 @@ public class ApiVersioningAnalyzer {
             ));
         }
 
-        return new ApiVersioningAnalysisResult(
-            findings,
+                List<ApiVersioningFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new ApiVersioningAnalysisResult(
+            filteredFindings,
             controllerClasses.size(),
             controllersWithVersion.size(),
             controllersWithoutVersion.size(),
@@ -189,6 +196,19 @@ public class ApiVersioningAnalyzer {
         private final boolean hasVersionParam;
         private final boolean hasVersionHeader;
         private final boolean mixedStrategies;
+        private final String schemaVersion;
+
+                public ApiVersioningAnalysisResult(List<ApiVersioningFinding> findings,
+                                           int controllerCount,
+                                           int controllersWithVersionCount,
+                                           int controllersWithoutVersionCount,
+                                           int deprecatedEndpointCount,
+                                           boolean hasVersionInPath,
+                                           boolean hasVersionParam,
+                                           boolean hasVersionHeader,
+                                           boolean mixedStrategies) {
+            this(findings, controllerCount, controllersWithVersionCount, controllersWithoutVersionCount, deprecatedEndpointCount, hasVersionInPath, hasVersionParam, hasVersionHeader, mixedStrategies, "2.0");
+        }
 
         public ApiVersioningAnalysisResult(List<ApiVersioningFinding> findings,
                                            int controllerCount,
@@ -198,7 +218,7 @@ public class ApiVersioningAnalyzer {
                                            boolean hasVersionInPath,
                                            boolean hasVersionParam,
                                            boolean hasVersionHeader,
-                                           boolean mixedStrategies) {
+                                           boolean mixedStrategies, String schemaVersion) {
             this.findings = findings;
             this.controllerCount = controllerCount;
             this.controllersWithVersionCount = controllersWithVersionCount;
@@ -208,6 +228,7 @@ public class ApiVersioningAnalyzer {
             this.hasVersionParam = hasVersionParam;
             this.hasVersionHeader = hasVersionHeader;
             this.mixedStrategies = mixedStrategies;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<ApiVersioningFinding> findings() { return findings; }
@@ -235,9 +256,12 @@ public class ApiVersioningAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== API Versioning Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Controllers: ").append(controllerCount).append("\n");
             sb.append("Controllers with version: ").append(controllersWithVersionCount).append("\n");
             sb.append("Controllers without version: ").append(controllersWithoutVersionCount).append("\n");

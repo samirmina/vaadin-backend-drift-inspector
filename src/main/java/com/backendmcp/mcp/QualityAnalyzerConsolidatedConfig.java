@@ -116,6 +116,8 @@ public class QualityAnalyzerConsolidatedConfig {
                 QUALITY_SCHEMA,
                 args -> {
                     Path backendRoot = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig config =
+                            com.backendmcp.config.ConfigLoader.load(Paths.get((String) args.getOrDefault("configFile", "drift-inspector.yaml")));
                     String configFile = (String) args.getOrDefault("configFile", "drift-inspector.yaml");
                     
                     @SuppressWarnings("unchecked")
@@ -141,48 +143,48 @@ public class QualityAnalyzerConsolidatedConfig {
                     Map<String, java.util.function.Supplier<String>> checkMap = new LinkedHashMap<>();
                     
                     // Tier 1 checks
-                    checkMap.put("config_properties", () -> runAnalyzer(() -> new ConfigPropertiesAnalyzer().analyze(backendRoot), "Configuration Properties"));
-                    checkMap.put("i18n", () -> runAnalyzer(() -> new I18nAnalyzer().analyze(backendRoot), "Internationalization"));
-                    checkMap.put("rate_limiting", () -> runAnalyzer(() -> new RateLimitingAnalyzer().analyze(backendRoot), "Rate Limiting"));
-                    checkMap.put("logging", () -> runAnalyzer(() -> new LoggingAnalyzer().analyze(backendRoot), "Logging"));
-                    checkMap.put("health", () -> runAnalyzer(() -> new HealthAnalyzer().analyze(backendRoot), "Health/Actuator"));
+                    checkMap.put("config_properties", () -> runAnalyzer(() -> new ConfigPropertiesAnalyzer().analyze(backendRoot, config), "Configuration Properties"));
+                    checkMap.put("i18n", () -> runAnalyzer(() -> new I18nAnalyzer().analyze(backendRoot, config), "Internationalization"));
+                    checkMap.put("rate_limiting", () -> runAnalyzer(() -> new RateLimitingAnalyzer().analyze(backendRoot, config), "Rate Limiting"));
+                    checkMap.put("logging", () -> runAnalyzer(() -> new LoggingAnalyzer().analyze(backendRoot, config), "Logging"));
+                    checkMap.put("health", () -> runAnalyzer(() -> new HealthAnalyzer().analyze(backendRoot, config), "Health/Actuator"));
                     
                     // Tier 2 Batch 3
-                    checkMap.put("db_pool", () -> runAnalyzer(() -> new DbPoolAnalyzer().analyze(backendRoot), "Database Connection Pool"));
-                    checkMap.put("session_csrf", () -> runAnalyzer(() -> new SessionCsrfAnalyzer().analyze(backendRoot), "Session & CSRF"));
-                    checkMap.put("cors", () -> runAnalyzer(() -> new CorsAnalyzer().analyze(backendRoot), "CORS"));
-                    checkMap.put("file_upload", () -> runAnalyzer(() -> new FileUploadAnalyzer().analyze(backendRoot), "File Upload"));
-                    checkMap.put("websocket", () -> runAnalyzer(() -> new WebSocketAnalyzer().analyze(backendRoot), "WebSocket"));
+                    checkMap.put("db_pool", () -> runAnalyzer(() -> new DbPoolAnalyzer().analyze(backendRoot, config), "Database Connection Pool"));
+                    checkMap.put("session_csrf", () -> runAnalyzer(() -> new SessionCsrfAnalyzer().analyze(backendRoot, config), "Session & CSRF"));
+                    checkMap.put("cors", () -> runAnalyzer(() -> new CorsAnalyzer().analyze(backendRoot, config), "CORS"));
+                    checkMap.put("file_upload", () -> runAnalyzer(() -> new FileUploadAnalyzer().analyze(backendRoot, config), "File Upload"));
+                    checkMap.put("websocket", () -> runAnalyzer(() -> new WebSocketAnalyzer().analyze(backendRoot, config), "WebSocket"));
                     
                     // Tier 2 Batch 4
-                    checkMap.put("messaging", () -> runAnalyzer(() -> new MessagingAnalyzer().analyze(backendRoot), "Messaging"));
-                    checkMap.put("scheduled_tasks", () -> runAnalyzer(() -> new ScheduledTasksAnalyzer().analyze(backendRoot), "Scheduled Tasks"));
-                    checkMap.put("retry_timeout", () -> runAnalyzer(() -> new RetryTimeoutAnalyzer().analyze(backendRoot), "Retry/Timeout"));
-                    checkMap.put("pagination_sorting", () -> runAnalyzer(() -> new PaginationSortingAnalyzer().analyze(backendRoot), "Pagination & Sorting"));
-                    checkMap.put("auditing_soft_delete", () -> runAnalyzer(() -> new AuditingSoftDeleteAnalyzer().analyze(backendRoot), "Auditing & Soft Delete"));
+                    checkMap.put("messaging", () -> runAnalyzer(() -> new MessagingAnalyzer().analyze(backendRoot, config), "Messaging"));
+                    checkMap.put("scheduled_tasks", () -> runAnalyzer(() -> new ScheduledTasksAnalyzer().analyze(backendRoot, config), "Scheduled Tasks"));
+                    checkMap.put("retry_timeout", () -> runAnalyzer(() -> new RetryTimeoutAnalyzer().analyze(backendRoot, config), "Retry/Timeout"));
+                    checkMap.put("pagination_sorting", () -> runAnalyzer(() -> new PaginationSortingAnalyzer().analyze(backendRoot, config), "Pagination & Sorting"));
+                    checkMap.put("auditing_soft_delete", () -> runAnalyzer(() -> new AuditingSoftDeleteAnalyzer().analyze(backendRoot, config), "Auditing & Soft Delete"));
                     
                     // Tier 2 Batch 5
-                    checkMap.put("api_versioning", () -> runAnalyzer(() -> new ApiVersioningAnalyzer().analyze(backendRoot), "API Versioning"));
-                    checkMap.put("backward_compat", () -> runAnalyzer(() -> new BackwardCompatibilityAnalyzer().analyze(backendRoot), "Backward Compatibility"));
-                    checkMap.put("actuator_exposure", () -> runAnalyzer(() -> new ActuatorExposureAnalyzer().analyze(backendRoot), "Actuator Exposure"));
-                    checkMap.put("swagger_exposure", () -> runAnalyzer(() -> new SwaggerExposureAnalyzer().analyze(backendRoot), "Swagger Exposure"));
-                    checkMap.put("interceptors_filters", () -> runAnalyzer(() -> new InterceptorsFiltersAnalyzer().analyze(backendRoot), "Interceptors & Filters"));
+                    checkMap.put("api_versioning", () -> runAnalyzer(() -> new ApiVersioningAnalyzer().analyze(backendRoot, config), "API Versioning"));
+                    checkMap.put("backward_compat", () -> runAnalyzer(() -> new BackwardCompatibilityAnalyzer().analyze(backendRoot, config), "Backward Compatibility"));
+                    checkMap.put("actuator_exposure", () -> runAnalyzer(() -> new ActuatorExposureAnalyzer().analyze(backendRoot, config), "Actuator Exposure"));
+                    checkMap.put("swagger_exposure", () -> runAnalyzer(() -> new SwaggerExposureAnalyzer().analyze(backendRoot, config), "Swagger Exposure"));
+                    checkMap.put("interceptors_filters", () -> runAnalyzer(() -> new InterceptorsFiltersAnalyzer().analyze(backendRoot, config), "Interceptors & Filters"));
                     
                     // Tier 2 Batch 6
-                    checkMap.put("memory_leaks", () -> runAnalyzer(() -> new MemoryLeakAnalyzer().analyze(backendRoot), "Memory Leaks"));
-                    checkMap.put("dto_entity_mapping", () -> runAnalyzer(() -> new DtoEntityMappingAnalyzer().analyze(backendRoot), "DTO-Entity Mapping"));
-                    checkMap.put("response_standard", () -> runAnalyzer(() -> new ResponseStandardAnalyzer().analyze(backendRoot), "Response Standard"));
+                    checkMap.put("memory_leaks", () -> runAnalyzer(() -> new MemoryLeakAnalyzer().analyze(backendRoot, config), "Memory Leaks"));
+                    checkMap.put("dto_entity_mapping", () -> runAnalyzer(() -> new DtoEntityMappingAnalyzer().analyze(backendRoot, config), "DTO-Entity Mapping"));
+                    checkMap.put("response_standard", () -> runAnalyzer(() -> new ResponseStandardAnalyzer().analyze(backendRoot, config), "Response Standard"));
                     
                     // Tier 3 Batch 1
-                    checkMap.put("scan_dependency_vulnerabilities", () -> runAnalyzer(() -> new DependencyVulnerabilityScanner().analyze(backendRoot), "Dependency Vulnerabilities"));
-                    checkMap.put("scan_license_compliance", () -> runAnalyzer(() -> new LicenseComplianceScanner().analyze(backendRoot), "License Compliance"));
-                    checkMap.put("code_quality", () -> runAnalyzer(() -> new CodeQualityAnalyzer().analyze(backendRoot), "Code Quality"));
+                    checkMap.put("scan_dependency_vulnerabilities", () -> runAnalyzer(() -> new DependencyVulnerabilityScanner().analyze(backendRoot, config), "Dependency Vulnerabilities"));
+                    checkMap.put("scan_license_compliance", () -> runAnalyzer(() -> new LicenseComplianceScanner().analyze(backendRoot, config), "License Compliance"));
+                    checkMap.put("code_quality", () -> runAnalyzer(() -> new CodeQualityAnalyzer().analyze(backendRoot, config), "Code Quality"));
                     
                     // Tier 3 Batch 3
-                    checkMap.put("circuit_breaker", () -> runAnalyzer(() -> new CircuitBreakerAnalyzer().analyze(backendRoot), "Circuit Breaker"));
-                    checkMap.put("distributed_tracing", () -> runAnalyzer(() -> new DistributedTracingAnalyzer().analyze(backendRoot), "Distributed Tracing"));
-                    checkMap.put("multi_tenancy", () -> runAnalyzer(() -> new MultiTenancyAnalyzer().analyze(backendRoot), "Multi-Tenancy"));
-                    checkMap.put("thread_pools", () -> runAnalyzer(() -> new ThreadPoolAnalyzer().analyze(backendRoot), "Thread Pools"));
+                    checkMap.put("circuit_breaker", () -> runAnalyzer(() -> new CircuitBreakerAnalyzer().analyze(backendRoot, config), "Circuit Breaker"));
+                    checkMap.put("distributed_tracing", () -> runAnalyzer(() -> new DistributedTracingAnalyzer().analyze(backendRoot, config), "Distributed Tracing"));
+                    checkMap.put("multi_tenancy", () -> runAnalyzer(() -> new MultiTenancyAnalyzer().analyze(backendRoot, config), "Multi-Tenancy"));
+                    checkMap.put("thread_pools", () -> runAnalyzer(() -> new ThreadPoolAnalyzer().analyze(backendRoot, config), "Thread Pools"));
                     
                     // Run checks for each module
                     for (TargetProject project : projectsToAnalyze) {

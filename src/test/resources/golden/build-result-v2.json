@@ -1,0 +1,13 @@
+{
+  "success" : false,
+  "exitCode" : -1,
+  "stdout" : "",
+  "stderr" : "err",
+  "duration" : 0.0,
+  "projectRoot" : "file:///mnt/d/WSL/backend-mcp/./",
+  "buildSystem" : "MAVEN",
+  "compiledClasses" : [ ],
+  "testClasses" : [ ],
+  "properties" : { },
+  "schemaVersion" : "2.0"
+}

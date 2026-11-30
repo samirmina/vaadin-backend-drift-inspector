@@ -34,6 +34,10 @@ public class SecurityDeepScanAnalyzer {
     }
 
     public SecurityDeepScanReport analyze(Path root) {
+        return analyze(root, null);
+    }
+
+    public SecurityDeepScanReport analyze(Path root, com.backendmcp.config.DriftInspectorConfig config) {
         List<SecurityFinding> findings = new ArrayList<>();
 
         for (SecretsScanner.SecretFinding sf : secretsScanner.scan(root).findings()) {
@@ -49,7 +53,14 @@ public class SecurityDeepScanAnalyzer {
                 sf.filePath(),
                 "line " + sf.lineNumber(),
                 sf.matchedText(),
-                "Remove hardcoded secret and use secure configuration"
+                "Remove hardcoded secret and use secure configuration",
+                switch (sf.severity()) {
+                    case CRITICAL, HIGH -> "HIGH";
+                    case MEDIUM -> "MEDIUM";
+                    case LOW -> "LOW";
+                },
+                java.util.List.of("pattern=" + sf.patternName(), "line=" + sf.lineNumber()),
+                java.util.Map.of("filePath", sf.filePath() == null ? "" : sf.filePath(), "matchedText", sf.matchedText() == null ? "" : sf.matchedText())
             ));
         }
         findings.addAll(scanInsecureRandom(root));
@@ -57,7 +68,13 @@ public class SecurityDeepScanAnalyzer {
         findings.addAll(scanXxe(root));
         findings.addAll(scanSsrf(root));
 
-        return new SecurityDeepScanReport(findings);
+        List<SecurityFinding> filtered = com.backendmcp.model.FindingFilter.filter(
+                findings,
+                f -> f.getSeverity() == null ? null : f.getSeverity().name(),
+                SecurityFinding::getConfidence,
+                SecurityFinding::getRuleId,
+                config);
+        return new SecurityDeepScanReport(filtered);
     }
 
     private List<SecurityFinding> scanInsecureRandom(Path root) {

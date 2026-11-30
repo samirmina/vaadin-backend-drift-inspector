@@ -42,7 +42,12 @@ public class ValidationAnalyzer {
     private static final Pattern ENTITY_CLASS_PATTERN =
         Pattern.compile("@Entity");
 
-    public ValidationAnalysisResult analyze(Path backendRoot) {
+        public ValidationAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public ValidationAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<ValidationFinding> findings = new ArrayList<>();
         List<String> dtoClasses = new ArrayList<>();
         List<String> validatedDtoClasses = new ArrayList<>();
@@ -145,8 +150,10 @@ public class ValidationAnalyzer {
             throw new RuntimeException("Failed to walk backend directory: " + backendRoot, e);
         }
 
-        return new ValidationAnalysisResult(
-            findings,
+                List<ValidationFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new ValidationAnalysisResult(
+            filteredFindings,
             dtoClasses.size(),
             validatedDtoClasses.size(),
             controllerMethodsWithoutValid.size(),
@@ -189,6 +196,18 @@ public class ValidationAnalyzer {
         private final int validatedServiceCount;
         private final int entityCount;
         private final int validatedEntityCount;
+        private final String schemaVersion;
+
+                public ValidationAnalysisResult(List<ValidationFinding> findings,
+                                        int dtoCount,
+                                        int validatedDtoCount,
+                                        int controllerMethodsWithoutValidCount,
+                                        int serviceCount,
+                                        int validatedServiceCount,
+                                        int entityCount,
+                                        int validatedEntityCount) {
+            this(findings, dtoCount, validatedDtoCount, controllerMethodsWithoutValidCount, serviceCount, validatedServiceCount, entityCount, validatedEntityCount, "2.0");
+        }
 
         public ValidationAnalysisResult(List<ValidationFinding> findings,
                                         int dtoCount,
@@ -197,7 +216,7 @@ public class ValidationAnalyzer {
                                         int serviceCount,
                                         int validatedServiceCount,
                                         int entityCount,
-                                        int validatedEntityCount) {
+                                        int validatedEntityCount, String schemaVersion) {
             this.findings = findings;
             this.dtoCount = dtoCount;
             this.validatedDtoCount = validatedDtoCount;
@@ -206,6 +225,7 @@ public class ValidationAnalyzer {
             this.validatedServiceCount = validatedServiceCount;
             this.entityCount = entityCount;
             this.validatedEntityCount = validatedEntityCount;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<ValidationFinding> findings() { return findings; }
@@ -234,9 +254,12 @@ public class ValidationAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Validation Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("DTOs: ").append(dtoCount).append("\n");
             sb.append("Validated DTOs: ").append(validatedDtoCount).append("\n");
             sb.append("Controller methods w/o @Valid: ").append(controllerMethodsWithoutValidCount).append("\n");

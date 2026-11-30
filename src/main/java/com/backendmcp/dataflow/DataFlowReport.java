@@ -8,14 +8,22 @@ import java.util.stream.Collectors;
 
 @JsonAutoDetect(fieldVisibility = Visibility.ANY, getterVisibility = Visibility.NONE, isGetterVisibility = Visibility.NONE)
 public class DataFlowReport {
+    public static final String SCHEMA_V2 = "2.0";
+    private final String schemaVersion;
     private final List<DataFlowTrace> traces;
     private final List<DataFlowIssue> issues;
 
     public DataFlowReport(List<DataFlowTrace> traces, List<DataFlowIssue> issues) {
+        this(SCHEMA_V2, traces, issues);
+    }
+
+    public DataFlowReport(String schemaVersion, List<DataFlowTrace> traces, List<DataFlowIssue> issues) {
+        this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? SCHEMA_V2 : schemaVersion;
         this.traces = traces;
         this.issues = issues;
     }
 
+    public String getSchemaVersion() { return schemaVersion; }
     public List<DataFlowTrace> getTraces() { return traces; }
     public List<DataFlowIssue> getIssues() { return issues; }
     public int getTotalTraces() { return traces.size(); }
@@ -42,5 +50,10 @@ public class DataFlowReport {
     public Map<DataFlowSeverity, Long> getIssuesBySeverity() {
         return issues.stream()
             .collect(Collectors.groupingBy(DataFlowIssue::getSeverity, Collectors.counting()));
+    }
+
+    public String toSummary() {
+        return "DataFlow Report (schema " + schemaVersion + "): " + traces.size() + " traces, " + issues.size() + " issues" +
+                " (critical=" + getCriticalCount() + ", high=" + getHighCount() + ", medium=" + getMediumCount() + ", low=" + getLowCount() + ")";
     }
 }

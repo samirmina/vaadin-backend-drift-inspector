@@ -196,10 +196,17 @@ public class ApiDocsGenerator {
         private final int putEndpoints;
         private final int deleteEndpoints;
         private final int patchEndpoints;
+        private final String schemaVersion;
+
+                public ApiDocsAnalysisResult(List<ApiEndpoint> endpoints, List<String> controllers,
+                                     int totalEndpoints, int getEndpoints, int postEndpoints,
+                                     int putEndpoints, int deleteEndpoints, int patchEndpoints) {
+            this(endpoints, controllers, totalEndpoints, getEndpoints, postEndpoints, putEndpoints, deleteEndpoints, patchEndpoints, "2.0");
+        }
 
         public ApiDocsAnalysisResult(List<ApiEndpoint> endpoints, List<String> controllers,
                                      int totalEndpoints, int getEndpoints, int postEndpoints,
-                                     int putEndpoints, int deleteEndpoints, int patchEndpoints) {
+                                     int putEndpoints, int deleteEndpoints, int patchEndpoints, String schemaVersion) {
             this.endpoints = endpoints;
             this.controllers = controllers;
             this.totalEndpoints = totalEndpoints;
@@ -208,6 +215,7 @@ public class ApiDocsGenerator {
             this.putEndpoints = putEndpoints;
             this.deleteEndpoints = deleteEndpoints;
             this.patchEndpoints = patchEndpoints;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<ApiEndpoint> endpoints() { return endpoints; }
@@ -220,9 +228,12 @@ public class ApiDocsGenerator {
         public int patchEndpoints() { return patchEndpoints; }
         public int totalControllers() { return controllers.size(); }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== API Documentation Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Total controllers: ").append(totalControllers()).append("\n");
             sb.append("Total endpoints: ").append(totalEndpoints).append("\n");
             sb.append("  GET: ").append(getEndpoints).append("\n");

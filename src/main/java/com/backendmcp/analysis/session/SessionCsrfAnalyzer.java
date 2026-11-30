@@ -45,7 +45,12 @@ public class SessionCsrfAnalyzer {
     private static final Pattern SECURITY_CONFIG_PATTERN =
         Pattern.compile("WebSecurityConfigurerAdapter|SecurityFilterChain|HttpSecurity");
 
-    public SessionCsrfAnalysisResult analyze(Path backendRoot) {
+        public SessionCsrfAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public SessionCsrfAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<SessionCsrfFinding> findings = new ArrayList<>();
         List<String> securityConfigClasses = new ArrayList<>();
         AtomicBoolean hasSecurityConfig = new AtomicBoolean(false);
@@ -177,8 +182,10 @@ public class SessionCsrfAnalyzer {
             ));
         }
 
-        return new SessionCsrfAnalysisResult(
-            findings,
+                List<SessionCsrfFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new SessionCsrfAnalysisResult(
+            filteredFindings,
             securityConfigClasses.size(),
             hasSecurityConfig.get(),
             hasCsrfConfig.get(),
@@ -223,6 +230,19 @@ public class SessionCsrfAnalyzer {
         private final boolean hasSameSiteConfig;
         private final boolean hasSecureCookieConfig;
         private final boolean hasHttpOnlyCookieConfig;
+        private final String schemaVersion;
+
+                public SessionCsrfAnalysisResult(List<SessionCsrfFinding> findings,
+                                         int securityConfigClassCount,
+                                         boolean hasSecurityConfig,
+                                         boolean hasCsrfConfig,
+                                         boolean hasCsrfDisabled,
+                                         boolean hasSessionTimeout,
+                                         boolean hasSameSiteConfig,
+                                         boolean hasSecureCookieConfig,
+                                         boolean hasHttpOnlyCookieConfig) {
+            this(findings, securityConfigClassCount, hasSecurityConfig, hasCsrfConfig, hasCsrfDisabled, hasSessionTimeout, hasSameSiteConfig, hasSecureCookieConfig, hasHttpOnlyCookieConfig, "2.0");
+        }
 
         public SessionCsrfAnalysisResult(List<SessionCsrfFinding> findings,
                                          int securityConfigClassCount,
@@ -232,7 +252,7 @@ public class SessionCsrfAnalyzer {
                                          boolean hasSessionTimeout,
                                          boolean hasSameSiteConfig,
                                          boolean hasSecureCookieConfig,
-                                         boolean hasHttpOnlyCookieConfig) {
+                                         boolean hasHttpOnlyCookieConfig, String schemaVersion) {
             this.findings = findings;
             this.securityConfigClassCount = securityConfigClassCount;
             this.hasSecurityConfig = hasSecurityConfig;
@@ -242,6 +262,7 @@ public class SessionCsrfAnalyzer {
             this.hasSameSiteConfig = hasSameSiteConfig;
             this.hasSecureCookieConfig = hasSecureCookieConfig;
             this.hasHttpOnlyCookieConfig = hasHttpOnlyCookieConfig;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<SessionCsrfFinding> findings() { return findings; }
@@ -269,9 +290,12 @@ public class SessionCsrfAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Session & CSRF Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Security config classes: ").append(securityConfigClassCount).append("\n");
             sb.append("Has security config: ").append(hasSecurityConfig).append("\n");
             sb.append("Has CSRF config: ").append(hasCsrfConfig).append("\n");

@@ -89,7 +89,14 @@ public class VaadinGeneratorConsolidatedConfig {
                             "generatedFiles", result.generatedFiles, "errors", result.errors);
                 }
                 case "components": {
-                    Path backendRoot = Paths.get((String) args.get("backendRoot"));
+                    Object backendRootArg = args.get("backendRoot");
+                    if (backendRootArg == null || String.valueOf(backendRootArg).isBlank()) {
+                        return Map.of("module", vaadinRoot.getFileName().toString(),
+                                "modulePath", vaadinRoot.toString(),
+                                "type", "components", "success", false,
+                                "error", "backendRoot is required for components generation");
+                    }
+                    Path backendRoot = Paths.get(String.valueOf(backendRootArg));
                     com.backendmcp.vaadin.generator.VaadinComponentGenerator.GenerationResult result =
                             VaadinComponentGenerator.generate(vaadinRoot, backendRoot, outputDir);
                     return Map.of("module", vaadinRoot.getFileName().toString(),

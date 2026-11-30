@@ -40,7 +40,12 @@ public class TestQualityAnalyzer {
     private static final Pattern HARDCODED_STRING =
         Pattern.compile("\"[^\"]{10,}\"");
 
-    public TestQualityAnalysisResult analyze(Path backendRoot) {
+        public TestQualityAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public TestQualityAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<TestQualityIssue> issues = new ArrayList<>();
         AtomicInteger testClassesFound = new AtomicInteger(0);
         AtomicInteger testMethodsFound = new AtomicInteger(0);
@@ -98,7 +103,8 @@ public class TestQualityAnalyzer {
                             }
 
                             // Check for empty test methods
-                            if (EMPTY_METHOD_BODY.matcher(methodBody).find()) {
+                            String bodyWithClosing = content.substring(methodMatcher.end(), Math.min(content.length(), methodEnd + 1));
+                            if (EMPTY_METHOD_BODY.matcher(bodyWithClosing).find()) {
                                 emptyTestMethods.incrementAndGet();
                                 issues.add(new TestQualityIssue(
                                     "EMPTY_TEST_METHOD",
@@ -110,21 +116,32 @@ public class TestQualityAnalyzer {
                                 ));
                             }
 
-                            // Check for ignored tests
-                            int methodStart = content.lastIndexOf("@", methodMatcher.start());
-                            if (methodStart > 0) {
-                                String beforeMethod = content.substring(Math.max(0, methodStart - 200), methodMatcher.start());
-                                if (IGNORED_TEST.matcher(beforeMethod).find()) {
-                                    ignoredTests.incrementAndGet();
-                                    issues.add(new TestQualityIssue(
-                                        "IGNORED_TEST",
-                                        "Medium",
-                                        filePath,
-                                        startLine,
-                                        "Test method '" + methodName + "' is ignored/disabled",
-                                        "Remove ignore annotation or fix and enable test"
-                                    ));
+                            // Check for ignored tests - only annotations immediately preceding this test method
+                            String beforeMethod = content.substring(Math.max(0, methodMatcher.start() - 200), methodMatcher.start());
+                            String[] beforeLines = beforeMethod.split("\\R");
+                            boolean ignored = false;
+                            for (int li = beforeLines.length - 1; li >= 0; li--) {
+                                String trimmed = beforeLines[li].trim();
+                                if (trimmed.isEmpty()) continue;
+                                if (trimmed.startsWith("@")) {
+                                    if (IGNORED_TEST.matcher(trimmed).find()) {
+                                        ignored = true;
+                                        break;
+                                    }
+                                    continue;
                                 }
+                                break;
+                            }
+                            if (ignored) {
+                                ignoredTests.incrementAndGet();
+                                issues.add(new TestQualityIssue(
+                                    "IGNORED_TEST",
+                                    "Medium",
+                                    filePath,
+                                    startLine,
+                                    "Test method '" + methodName + "' is ignored/disabled",
+                                    "Remove ignore annotation or fix and enable test"
+                                ));
                             }
 
                             // Check for hardcoded test data
@@ -150,8 +167,10 @@ public class TestQualityAnalyzer {
             throw new RuntimeException("Failed to walk backend directory: " + backendRoot, e);
         }
 
+                java.util.List<TestQualityIssue> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                issues, f -> f.severity(), f -> null, f -> f.ruleId(), config);
         return new TestQualityAnalysisResult(
-            issues,
+            filteredFindings,
             testClassesFound.get(),
             testMethodsFound.get(),
             testsWithoutAssertions.get(),
@@ -215,6 +234,17 @@ public class TestQualityAnalyzer {
         private final int emptyTestMethods;
         private final int ignoredTests;
         private final int hardcodedDataIssues;
+        private final String schemaVersion;
+
+                public TestQualityAnalysisResult(List<TestQualityIssue> issues,
+                                         int testClassesFound,
+                                         int testMethodsFound,
+                                         int testsWithoutAssertions,
+                                         int emptyTestMethods,
+                                         int ignoredTests,
+                                         int hardcodedDataIssues) {
+            this(issues, testClassesFound, testMethodsFound, testsWithoutAssertions, emptyTestMethods, ignoredTests, hardcodedDataIssues, "2.0");
+        }
 
         public TestQualityAnalysisResult(List<TestQualityIssue> issues,
                                          int testClassesFound,
@@ -222,7 +252,7 @@ public class TestQualityAnalyzer {
                                          int testsWithoutAssertions,
                                          int emptyTestMethods,
                                          int ignoredTests,
-                                         int hardcodedDataIssues) {
+                                         int hardcodedDataIssues, String schemaVersion) {
             this.issues = issues;
             this.testClassesFound = testClassesFound;
             this.testMethodsFound = testMethodsFound;
@@ -230,6 +260,7 @@ public class TestQualityAnalyzer {
             this.emptyTestMethods = emptyTestMethods;
             this.ignoredTests = ignoredTests;
             this.hardcodedDataIssues = hardcodedDataIssues;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<TestQualityIssue> issues() { return issues; }
@@ -255,9 +286,12 @@ public class TestQualityAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Test Quality Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Test classes found: ").append(testClassesFound).append("\n");
             sb.append("Test methods found: ").append(testMethodsFound).append("\n\n");
             sb.append("Tests without assertions: ").append(testsWithoutAssertions).append("\n");

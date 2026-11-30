@@ -46,11 +46,23 @@ public class DriftInspectorConfig {
         public boolean enforceCoverageGate = false;
     }
 
+    public static class PrecisionConfig {
+        /** Minimum severity to include: INFO, LOW, MEDIUM, HIGH, CRITICAL. Default INFO (include all). */
+        public String minSeverity = "INFO";
+        /** Minimum confidence to include: LOW, MEDIUM, HIGH. Default LOW (include all). */
+        public String minConfidence = "LOW";
+        /** If non-empty, only findings whose ruleId is in this list are included. */
+        public List<String> includeRuleIds = new ArrayList<>();
+        /** Findings whose ruleId is in this list are excluded. */
+        public List<String> excludeRuleIds = new ArrayList<>();
+    }
+
     public ExcludeConfig exclude = new ExcludeConfig();
     public SeverityConfig severity = new SeverityConfig();
     public OutputConfig output = new OutputConfig();
     public AnnotationConfig annotation = new AnnotationConfig();
     public CoverageThresholdConfig coverageThreshold = new CoverageThresholdConfig();
+    public PrecisionConfig precision = new PrecisionConfig();
 
     public static DriftInspectorConfig defaults() {
         return new DriftInspectorConfig();

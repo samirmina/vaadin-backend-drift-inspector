@@ -393,5 +393,7 @@ public class CapabilityMapAnalyzer {
         Map<String, CapabilityMapReport> moduleReports,
         CapabilityMapReport aggregatedReport,
         CrossModuleDependencyAnalyzer.CrossModuleDependencyReport crossModuleReport
-    ) {}
+    ) {
+        public String schemaVersion() { return "2.0"; }
+    }
 }

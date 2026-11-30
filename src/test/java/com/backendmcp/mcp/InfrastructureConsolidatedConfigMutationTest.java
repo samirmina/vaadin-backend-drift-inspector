@@ -46,7 +46,7 @@ class InfrastructureConsolidatedConfigMutationTest {
     void invokeSafeToolCallbacks() throws Exception {
         Path p = project();
         InfrastructureConsolidatedConfig cfg = new InfrastructureConsolidatedConfig();
-        Set<String> skip = Set.of("build_and_test","test_vaadin_ui","trace","platform");
+        Set<String> skip = Set.of("build_and_test","trace","platform");
         for (Method m : InfrastructureConsolidatedConfig.class.getDeclaredMethods()) {
             if (m.getParameterCount() != 0 || !ToolCallback.class.isAssignableFrom(m.getReturnType())) continue;
             ToolCallback cb = (ToolCallback) m.invoke(cfg);

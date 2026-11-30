@@ -42,7 +42,12 @@ public class DtoEntityMappingAnalyzer {
     private static final Pattern CIRCULAR_REF_PATTERN =
         Pattern.compile("@JsonManagedReference|@JsonBackReference");
 
-    public DtoEntityMappingAnalysisResult analyze(Path backendRoot) {
+        public DtoEntityMappingAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public DtoEntityMappingAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<DtoEntityMappingFinding> findings = new ArrayList<>();
         List<String> mapperClasses = new ArrayList<>();
         List<String> modelMapperClasses = new ArrayList<>();
@@ -131,8 +136,10 @@ public class DtoEntityMappingAnalyzer {
             ));
         }
 
-        return new DtoEntityMappingAnalysisResult(
-            findings,
+                List<DtoEntityMappingFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new DtoEntityMappingAnalysisResult(
+            filteredFindings,
             mapperClasses.size(),
             modelMapperClasses.size(),
             entityClasses.size(),
@@ -177,6 +184,19 @@ public class DtoEntityMappingAnalyzer {
         private final int circularRefClassCount;
         private final boolean hasMapStruct;
         private final boolean hasModelMapper;
+        private final String schemaVersion;
+
+                public DtoEntityMappingAnalysisResult(List<DtoEntityMappingFinding> findings,
+                                              int mapperClassCount,
+                                              int modelMapperClassCount,
+                                              int entityClassCount,
+                                              int dtoClassCount,
+                                              int manualMappingClassCount,
+                                              int circularRefClassCount,
+                                              boolean hasMapStruct,
+                                              boolean hasModelMapper) {
+            this(findings, mapperClassCount, modelMapperClassCount, entityClassCount, dtoClassCount, manualMappingClassCount, circularRefClassCount, hasMapStruct, hasModelMapper, "2.0");
+        }
 
         public DtoEntityMappingAnalysisResult(List<DtoEntityMappingFinding> findings,
                                               int mapperClassCount,
@@ -186,7 +206,7 @@ public class DtoEntityMappingAnalyzer {
                                               int manualMappingClassCount,
                                               int circularRefClassCount,
                                               boolean hasMapStruct,
-                                              boolean hasModelMapper) {
+                                              boolean hasModelMapper, String schemaVersion) {
             this.findings = findings;
             this.mapperClassCount = mapperClassCount;
             this.modelMapperClassCount = modelMapperClassCount;
@@ -196,6 +216,7 @@ public class DtoEntityMappingAnalyzer {
             this.circularRefClassCount = circularRefClassCount;
             this.hasMapStruct = hasMapStruct;
             this.hasModelMapper = hasModelMapper;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<DtoEntityMappingFinding> findings() { return findings; }
@@ -223,9 +244,12 @@ public class DtoEntityMappingAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== DTO-Entity Mapping Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Mapper classes (MapStruct): ").append(mapperClassCount).append("\n");
             sb.append("Mapper classes (ModelMapper): ").append(modelMapperClassCount).append("\n");
             sb.append("Entity classes: ").append(entityClassCount).append("\n");

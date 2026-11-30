@@ -41,7 +41,12 @@ public class CodeQualityAnalyzer {
     private static final Pattern BRACE_NESTING_PATTERN =
         Pattern.compile("[{}]");
 
-    public CodeQualityAnalysisResult analyze(Path backendRoot) {
+        public CodeQualityAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public CodeQualityAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<CodeQualityFinding> findings = new ArrayList<>();
         List<MethodInfo> methods = new ArrayList<>();
         List<ClassInfo> classes = new ArrayList<>();
@@ -152,8 +157,10 @@ public class CodeQualityAnalyzer {
             // This is a simplified check
         }
 
-        return new CodeQualityAnalysisResult(
-            findings,
+                List<CodeQualityFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new CodeQualityAnalysisResult(
+            filteredFindings,
             methods,
             classes,
             highComplexityCount.get(),
@@ -263,6 +270,19 @@ public class CodeQualityAnalyzer {
         private final int magicNumberCount;
         private final int longParameterListCount;
         private final int deepNestingCount;
+        private final String schemaVersion;
+
+                public CodeQualityAnalysisResult(List<CodeQualityFinding> findings,
+                                         List<MethodInfo> methods,
+                                         List<ClassInfo> classes,
+                                         int highComplexityCount,
+                                         int longMethodCount,
+                                         int largeClassCount,
+                                         int magicNumberCount,
+                                         int longParameterListCount,
+                                         int deepNestingCount) {
+            this(findings, methods, classes, highComplexityCount, longMethodCount, largeClassCount, magicNumberCount, longParameterListCount, deepNestingCount, "2.0");
+        }
 
         public CodeQualityAnalysisResult(List<CodeQualityFinding> findings,
                                          List<MethodInfo> methods,
@@ -272,7 +292,7 @@ public class CodeQualityAnalyzer {
                                          int largeClassCount,
                                          int magicNumberCount,
                                          int longParameterListCount,
-                                         int deepNestingCount) {
+                                         int deepNestingCount, String schemaVersion) {
             this.findings = findings;
             this.methods = methods;
             this.classes = classes;
@@ -282,6 +302,7 @@ public class CodeQualityAnalyzer {
             this.magicNumberCount = magicNumberCount;
             this.longParameterListCount = longParameterListCount;
             this.deepNestingCount = deepNestingCount;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<CodeQualityFinding> findings() { return findings; }
@@ -309,9 +330,12 @@ public class CodeQualityAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Code Quality Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Methods: ").append(methods.size()).append("\n");
             sb.append("Classes: ").append(classes.size()).append("\n");
             sb.append("High complexity methods: ").append(highComplexityCount).append("\n");

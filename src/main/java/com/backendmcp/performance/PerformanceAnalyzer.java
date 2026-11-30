@@ -29,6 +29,10 @@ public class PerformanceAnalyzer {
     }
 
     public PerformanceProfile analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public PerformanceProfile analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
         List<PerformanceIssue> allIssues = new ArrayList<>();
         AtomicInteger totalClasses = new AtomicInteger(0);
         AtomicInteger totalMethods = new AtomicInteger(0);
@@ -50,24 +54,27 @@ public class PerformanceAnalyzer {
             throw new RuntimeException("Failed to walk backend directory", e);
         }
 
-        int criticalIssues = (int) allIssues.stream()
-            .filter(i -> "Critical".equals(i.severity()))
+        List<PerformanceIssue> filteredIssues = com.backendmcp.model.FindingFilter.filter(
+                allIssues, PerformanceIssue::severity, PerformanceIssue::confidence, PerformanceIssue::ruleId, config);
+
+        int criticalIssues = (int) filteredIssues.stream()
+            .filter(i -> "Critical".equalsIgnoreCase(i.severity()))
             .count();
-        int highIssues = (int) allIssues.stream()
-            .filter(i -> "High".equals(i.severity()))
+        int highIssues = (int) filteredIssues.stream()
+            .filter(i -> "High".equalsIgnoreCase(i.severity()))
             .count();
-        int mediumIssues = (int) allIssues.stream()
-            .filter(i -> "Medium".equals(i.severity()))
+        int mediumIssues = (int) filteredIssues.stream()
+            .filter(i -> "Medium".equalsIgnoreCase(i.severity()))
             .count();
-        int lowIssues = (int) allIssues.stream()
-            .filter(i -> "Low".equals(i.severity()))
+        int lowIssues = (int) filteredIssues.stream()
+            .filter(i -> "Low".equalsIgnoreCase(i.severity()))
             .count();
 
         return new PerformanceProfile(
-            allIssues,
+            filteredIssues,
             totalClasses.get(),
             totalMethods.get(),
-            allIssues.size(),
+            filteredIssues.size(),
             criticalIssues,
             highIssues,
             mediumIssues,

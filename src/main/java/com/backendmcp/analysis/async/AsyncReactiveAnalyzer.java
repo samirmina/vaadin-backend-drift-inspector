@@ -39,7 +39,12 @@ public class AsyncReactiveAnalyzer {
         Pattern.compile("(FileInputStream|FileOutputStream|FileReader|FileWriter|" +
             "BufferedReader|BufferedWriter|URLConnection\\.getInputStream)");
 
-    public AsyncReactiveAnalysisResult analyze(Path backendRoot) {
+        public AsyncReactiveAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public AsyncReactiveAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<AsyncReactiveFinding> findings = new ArrayList<>();
         List<String> asyncMethods = new ArrayList<>();
         List<String> reactiveMethods = new ArrayList<>();
@@ -183,8 +188,10 @@ public class AsyncReactiveAnalyzer {
             ));
         }
 
-        return new AsyncReactiveAnalysisResult(
-            findings,
+                List<AsyncReactiveFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new AsyncReactiveAnalysisResult(
+            filteredFindings,
             asyncMethods.size(),
             reactiveMethods.size(),
             completableFutureMethods.size(),
@@ -225,6 +232,17 @@ public class AsyncReactiveAnalyzer {
         private final int blockingInAsyncCount;
         private final int blockingInReactiveCount;
         private final boolean hasEnableAsync;
+        private final String schemaVersion;
+
+                public AsyncReactiveAnalysisResult(List<AsyncReactiveFinding> findings,
+                                           int asyncMethodCount,
+                                           int reactiveMethodCount,
+                                           int completableFutureCount,
+                                           int blockingInAsyncCount,
+                                           int blockingInReactiveCount,
+                                           boolean hasEnableAsync) {
+            this(findings, asyncMethodCount, reactiveMethodCount, completableFutureCount, blockingInAsyncCount, blockingInReactiveCount, hasEnableAsync, "2.0");
+        }
 
         public AsyncReactiveAnalysisResult(List<AsyncReactiveFinding> findings,
                                            int asyncMethodCount,
@@ -232,7 +250,7 @@ public class AsyncReactiveAnalyzer {
                                            int completableFutureCount,
                                            int blockingInAsyncCount,
                                            int blockingInReactiveCount,
-                                           boolean hasEnableAsync) {
+                                           boolean hasEnableAsync, String schemaVersion) {
             this.findings = findings;
             this.asyncMethodCount = asyncMethodCount;
             this.reactiveMethodCount = reactiveMethodCount;
@@ -240,6 +258,7 @@ public class AsyncReactiveAnalyzer {
             this.blockingInAsyncCount = blockingInAsyncCount;
             this.blockingInReactiveCount = blockingInReactiveCount;
             this.hasEnableAsync = hasEnableAsync;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<AsyncReactiveFinding> findings() { return findings; }
@@ -265,9 +284,12 @@ public class AsyncReactiveAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Async/Reactive Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("@Async methods: ").append(asyncMethodCount).append("\n");
             sb.append("Reactive methods (Mono/Flux): ").append(reactiveMethodCount).append("\n");
             sb.append("CompletableFuture methods: ").append(completableFutureCount).append("\n");

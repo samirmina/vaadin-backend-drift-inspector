@@ -43,7 +43,12 @@ public class RateLimitingAnalyzer {
     private static final Pattern CONFIG_RESILIENCE_PATTERN =
         Pattern.compile("resilience4j\\.(circuitbreaker|ratelimiter|retry|timelimiter|bulkhead)");
 
-    public RateLimitingAnalysisResult analyze(Path backendRoot) {
+        public RateLimitingAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public RateLimitingAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<RateLimitingFinding> findings = new ArrayList<>();
         List<String> classesWithRestTemplate = new ArrayList<>();
         List<String> classesWithWebClient = new ArrayList<>();
@@ -175,8 +180,10 @@ public class RateLimitingAnalyzer {
             ));
         }
 
-        return new RateLimitingAnalysisResult(
-            findings,
+                List<RateLimitingFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new RateLimitingAnalysisResult(
+            filteredFindings,
             classesWithRestTemplate.size(),
             classesWithWebClient.size(),
             classesWithResilience4j.size(),
@@ -221,6 +228,19 @@ public class RateLimitingAnalyzer {
         private final boolean hasResilience4jDep;
         private final boolean hasBucket4jDep;
         private final boolean hasResilienceConfig;
+        private final String schemaVersion;
+
+                public RateLimitingAnalysisResult(List<RateLimitingFinding> findings,
+                                          int restTemplateCount,
+                                          int webClientCount,
+                                          int resilience4jClassCount,
+                                          int controllerCount,
+                                          int controllersWithoutProtectionCount,
+                                          boolean hasResilience4jDep,
+                                          boolean hasBucket4jDep,
+                                          boolean hasResilienceConfig) {
+            this(findings, restTemplateCount, webClientCount, resilience4jClassCount, controllerCount, controllersWithoutProtectionCount, hasResilience4jDep, hasBucket4jDep, hasResilienceConfig, "2.0");
+        }
 
         public RateLimitingAnalysisResult(List<RateLimitingFinding> findings,
                                           int restTemplateCount,
@@ -230,7 +250,7 @@ public class RateLimitingAnalyzer {
                                           int controllersWithoutProtectionCount,
                                           boolean hasResilience4jDep,
                                           boolean hasBucket4jDep,
-                                          boolean hasResilienceConfig) {
+                                          boolean hasResilienceConfig, String schemaVersion) {
             this.findings = findings;
             this.restTemplateCount = restTemplateCount;
             this.webClientCount = webClientCount;
@@ -240,6 +260,7 @@ public class RateLimitingAnalyzer {
             this.hasResilience4jDep = hasResilience4jDep;
             this.hasBucket4jDep = hasBucket4jDep;
             this.hasResilienceConfig = hasResilienceConfig;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<RateLimitingFinding> findings() { return findings; }
@@ -267,9 +288,12 @@ public class RateLimitingAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Rate Limiting Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("RestTemplate classes: ").append(restTemplateCount).append("\n");
             sb.append("WebClient classes: ").append(webClientCount).append("\n");
             sb.append("Classes with Resilience4j: ").append(resilience4jClassCount).append("\n");

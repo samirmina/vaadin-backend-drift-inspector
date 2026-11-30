@@ -47,7 +47,12 @@ public class ThreadPoolAnalyzer {
     private static final Pattern DEFAULT_EXECUTOR_USAGE =
         Pattern.compile("@EnableAsync");
 
-    public ThreadPoolAnalysisResult analyze(Path backendRoot) {
+        public ThreadPoolAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public ThreadPoolAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<ThreadPoolFinding> findings = new ArrayList<>();
         AtomicInteger taskExecutorsFound = new AtomicInteger(0);
         AtomicInteger asyncMethodsWithoutExecutor = new AtomicInteger(0);
@@ -167,8 +172,10 @@ public class ThreadPoolAnalyzer {
             throw new RuntimeException("Failed to walk backend directory: " + backendRoot, e);
         }
 
-        return new ThreadPoolAnalysisResult(
-            findings,
+                List<ThreadPoolFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new ThreadPoolAnalysisResult(
+            filteredFindings,
             taskExecutorsFound.get(),
             asyncMethodsWithoutExecutor.get(),
             missingQueueBounds.get(),
@@ -212,6 +219,17 @@ public class ThreadPoolAnalyzer {
         private final int missingThreadNamePrefix;
         private final int missingRejectionPolicy;
         private final int defaultPoolUsage;
+        private final String schemaVersion;
+
+                public ThreadPoolAnalysisResult(List<ThreadPoolFinding> findings,
+                                        int taskExecutorsFound,
+                                        int asyncMethodsWithoutExecutor,
+                                        int missingQueueBounds,
+                                        int missingThreadNamePrefix,
+                                        int missingRejectionPolicy,
+                                        int defaultPoolUsage) {
+            this(findings, taskExecutorsFound, asyncMethodsWithoutExecutor, missingQueueBounds, missingThreadNamePrefix, missingRejectionPolicy, defaultPoolUsage, "2.0");
+        }
 
         public ThreadPoolAnalysisResult(List<ThreadPoolFinding> findings,
                                         int taskExecutorsFound,
@@ -219,7 +237,7 @@ public class ThreadPoolAnalyzer {
                                         int missingQueueBounds,
                                         int missingThreadNamePrefix,
                                         int missingRejectionPolicy,
-                                        int defaultPoolUsage) {
+                                        int defaultPoolUsage, String schemaVersion) {
             this.findings = findings;
             this.taskExecutorsFound = taskExecutorsFound;
             this.asyncMethodsWithoutExecutor = asyncMethodsWithoutExecutor;
@@ -227,6 +245,7 @@ public class ThreadPoolAnalyzer {
             this.missingThreadNamePrefix = missingThreadNamePrefix;
             this.missingRejectionPolicy = missingRejectionPolicy;
             this.defaultPoolUsage = defaultPoolUsage;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<ThreadPoolFinding> findings() { return findings; }
@@ -245,9 +264,12 @@ public class ThreadPoolAnalyzer {
         public int defaultPoolUsage() { return defaultPoolUsage; }
         public boolean hasMedium() { return mediumCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Thread Pool Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("TaskExecutor beans found: ").append(taskExecutorsFound).append("\n");
             sb.append("@Async methods without custom executor: ").append(asyncMethodsWithoutExecutor).append("\n");
             sb.append("Missing queue bounds: ").append(missingQueueBounds).append("\n");

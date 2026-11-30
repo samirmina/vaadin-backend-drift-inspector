@@ -48,7 +48,12 @@ public class InterceptorsFiltersAnalyzer {
     private static final Pattern LOGGING_INTERCEPTOR_PATTERN =
         Pattern.compile("Log|log|Logger|logger");
 
-    public InterceptorsFiltersAnalysisResult analyze(Path backendRoot) {
+        public InterceptorsFiltersAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public InterceptorsFiltersAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<InterceptorsFiltersFinding> findings = new ArrayList<>();
         List<String> interceptorClasses = new ArrayList<>();
         List<String> filterClasses = new ArrayList<>();
@@ -194,8 +199,10 @@ public class InterceptorsFiltersAnalyzer {
             ));
         }
 
-        return new InterceptorsFiltersAnalysisResult(
-            findings,
+                List<InterceptorsFiltersFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new InterceptorsFiltersAnalysisResult(
+            filteredFindings,
             interceptorClasses.size(),
             filterClasses.size(),
             listenerClasses.size(),
@@ -246,6 +253,22 @@ public class InterceptorsFiltersAnalyzer {
         private final boolean hasUrlPatternConfig;
         private final boolean hasAuthInterceptor;
         private final boolean hasLoggingInterceptor;
+        private final String schemaVersion;
+
+                public InterceptorsFiltersAnalysisResult(List<InterceptorsFiltersFinding> findings,
+                                                 int interceptorCount,
+                                                 int filterCount,
+                                                 int listenerCount,
+                                                 int interceptorRegistryCount,
+                                                 int filterRegistrationCount,
+                                                 boolean hasInterceptorRegistry,
+                                                 boolean hasFilterRegistration,
+                                                 boolean hasOrderConfig,
+                                                 boolean hasUrlPatternConfig,
+                                                 boolean hasAuthInterceptor,
+                                                 boolean hasLoggingInterceptor) {
+            this(findings, interceptorCount, filterCount, listenerCount, interceptorRegistryCount, filterRegistrationCount, hasInterceptorRegistry, hasFilterRegistration, hasOrderConfig, hasUrlPatternConfig, hasAuthInterceptor, hasLoggingInterceptor, "2.0");
+        }
 
         public InterceptorsFiltersAnalysisResult(List<InterceptorsFiltersFinding> findings,
                                                  int interceptorCount,
@@ -258,7 +281,7 @@ public class InterceptorsFiltersAnalyzer {
                                                  boolean hasOrderConfig,
                                                  boolean hasUrlPatternConfig,
                                                  boolean hasAuthInterceptor,
-                                                 boolean hasLoggingInterceptor) {
+                                                 boolean hasLoggingInterceptor, String schemaVersion) {
             this.findings = findings;
             this.interceptorCount = interceptorCount;
             this.filterCount = filterCount;
@@ -271,6 +294,7 @@ public class InterceptorsFiltersAnalyzer {
             this.hasUrlPatternConfig = hasUrlPatternConfig;
             this.hasAuthInterceptor = hasAuthInterceptor;
             this.hasLoggingInterceptor = hasLoggingInterceptor;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<InterceptorsFiltersFinding> findings() { return findings; }
@@ -301,9 +325,12 @@ public class InterceptorsFiltersAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Interceptors & Filters Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Interceptor classes: ").append(interceptorCount).append("\n");
             sb.append("Filter classes: ").append(filterCount).append("\n");
             sb.append("Listener classes: ").append(listenerCount).append("\n");

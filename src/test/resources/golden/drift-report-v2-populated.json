@@ -1,0 +1,171 @@
+{
+  "schemaVersion": "2.0",
+  "orphanedVaadinBindings": [
+    {
+      "vaadinElement": "com.example.OrderView",
+      "bindingType": "BINDER",
+      "missingBackendField": "missing",
+      "severity": "WARNING",
+      "confidence": "HIGH",
+      "ruleId": "ORPHANED_BINDING",
+      "evidence": [
+        "view=com.example.OrderView",
+        "missingField=missing"
+      ],
+      "metadata": {
+        "beanType": "Order"
+      },
+      "schemaVersion": "2.0"
+    }
+  ],
+  "missingUiForBackendFeatures": [
+    {
+      "controllerClass": "OrderController",
+      "methodName": "create",
+      "endpoint": "POST /api/orders",
+      "returnType": "OrderDto",
+      "severity": "HIGH",
+      "confidence": "MEDIUM",
+      "ruleId": "MISSING_UI_FEATURE",
+      "evidence": [
+        "endpoint=POST /api/orders"
+      ],
+      "metadata": {
+        "httpMethod": "POST"
+      },
+      "schemaVersion": "2.0"
+    }
+  ],
+  "structuralIssues": [
+    {
+      "type": "EMPTY_GRID",
+      "location": "OrderView",
+      "description": "Grid g has no columns",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "ruleId": "EMPTY_GRID",
+      "evidence": [
+        "grid=g"
+      ],
+      "metadata": {
+        "viewClass": "OrderView"
+      },
+      "schemaVersion": "2.0"
+    }
+  ],
+  "securityAuthzDrifts": [
+    {
+      "type": "ROLE_MISMATCH",
+      "severity": "HIGH",
+      "location": "GET /api/orders",
+      "description": "Role mismatch",
+      "recommendation": "Align roles",
+      "springSecurityExpression": "hasRole('ADMIN')",
+      "vaadinSecurityAnnotation": "@RolesAllowed(\"USER\")",
+      "details": {},
+      "confidence": "HIGH",
+      "ruleId": "ROLE_MISMATCH",
+      "evidence": [
+        "spring=hasRole('ADMIN')"
+      ],
+      "schemaVersion": "2.0",
+      "metadata": {}
+    }
+  ],
+  "securityAuthzDriftReport": {
+    "schemaVersion": "2.0",
+    "drifts": [
+      {
+        "type": "ROLE_MISMATCH",
+        "severity": "HIGH",
+        "location": "GET /api/orders",
+        "description": "Role mismatch",
+        "recommendation": "Align roles",
+        "springSecurityExpression": "hasRole('ADMIN')",
+        "vaadinSecurityAnnotation": "@RolesAllowed(\"USER\")",
+        "details": {},
+        "confidence": "HIGH",
+        "ruleId": "ROLE_MISMATCH",
+        "evidence": [
+          "spring=hasRole('ADMIN')"
+        ],
+        "schemaVersion": "2.0",
+        "metadata": {}
+      }
+    ],
+    "totalDrifts": 1,
+    "criticalCount": 0,
+    "highCount": 1,
+    "mediumCount": 0,
+    "lowCount": 0,
+    "infoCount": 0
+  },
+  "openApiDrifts": [
+    {
+      "type": "CONTROLLER_NOT_IN_OPENAPI",
+      "severity": "HIGH",
+      "location": "GET /api/orders",
+      "description": "missing",
+      "recommendation": "add",
+      "controllerEndpoint": "GET /api/orders",
+      "openApiPath": null,
+      "vaadinPath": null,
+      "details": {},
+      "confidence": "HIGH",
+      "ruleId": "OPENAPI_CONTROLLER_NOT_IN_SPEC",
+      "evidence": [
+        "controller=GET /api/orders"
+      ],
+      "schemaVersion": "2.0",
+      "metadata": {}
+    }
+  ],
+  "openApiDriftReport": {
+    "schemaVersion": "2.0",
+    "drifts": [
+      {
+        "type": "CONTROLLER_NOT_IN_OPENAPI",
+        "severity": "HIGH",
+        "location": "GET /api/orders",
+        "description": "missing",
+        "recommendation": "add",
+        "controllerEndpoint": "GET /api/orders",
+        "openApiPath": null,
+        "vaadinPath": null,
+        "details": {},
+        "confidence": "HIGH",
+        "ruleId": "OPENAPI_CONTROLLER_NOT_IN_SPEC",
+        "evidence": [
+          "controller=GET /api/orders"
+        ],
+        "schemaVersion": "2.0",
+        "metadata": {}
+      }
+    ],
+    "totalDrifts": 1,
+    "criticalCount": 0,
+    "highCount": 1,
+    "mediumCount": 0,
+    "lowCount": 0,
+    "infoCount": 0,
+    "driftsByType": {
+      "CONTROLLER_NOT_IN_OPENAPI": 1
+    }
+  },
+  "summary": {
+    "totalOrphanedBindings": 1,
+    "totalMissingUiFeatures": 1,
+    "totalStructuralIssues": 1,
+    "totalSecurityAuthzDrifts": 1,
+    "totalOpenApiDrifts": 1,
+    "totalEndpoints": 1,
+    "totalServiceMethods": 0,
+    "totalEntityFields": 0,
+    "totalDtos": 0,
+    "totalEnums": 0,
+    "totalVaadinPages": 1,
+    "totalVaadinComponents": 0,
+    "scanTimestamp": "2026-01-01T00:00:00Z",
+    "schemaVersion": "2.0"
+  }
+}

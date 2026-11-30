@@ -36,6 +36,10 @@ public class VaadinLayoutAnalyzer {
     }
 
     public VaadinLayoutReport analyze(Path vaadinRoot) {
+        return analyze(vaadinRoot, null);
+    }
+
+    public VaadinLayoutReport analyze(Path vaadinRoot, com.backendmcp.config.DriftInspectorConfig config) {
         List<VaadinLayoutIssue> allIssues = new ArrayList<>();
         AtomicInteger totalViews = new AtomicInteger(0);
 
@@ -58,12 +62,18 @@ public class VaadinLayoutAnalyzer {
             throw new RuntimeException("Failed to walk Vaadin directory: " + e.getMessage(), e);
         }
 
-        int critical = (int) allIssues.stream().filter(i -> "Critical".equals(i.severity())).count();
-        int high = (int) allIssues.stream().filter(i -> "High".equals(i.severity())).count();
-        int medium = (int) allIssues.stream().filter(i -> "Medium".equals(i.severity())).count();
-        int low = (int) allIssues.stream().filter(i -> "Low".equals(i.severity())).count();
+        List<VaadinLayoutIssue> filtered = com.backendmcp.model.FindingFilter.filter(
+                allIssues,
+                VaadinLayoutIssue::severity,
+                VaadinLayoutIssue::confidence,
+                VaadinLayoutIssue::ruleId,
+                config);
+        int critical = (int) filtered.stream().filter(i -> "Critical".equalsIgnoreCase(i.severity())).count();
+        int high = (int) filtered.stream().filter(i -> "High".equalsIgnoreCase(i.severity())).count();
+        int medium = (int) filtered.stream().filter(i -> "Medium".equalsIgnoreCase(i.severity())).count();
+        int low = (int) filtered.stream().filter(i -> "Low".equalsIgnoreCase(i.severity())).count();
 
-        return new VaadinLayoutReport(allIssues, totalViews.get(), allIssues.size(), critical, high, medium, low);
+        return new VaadinLayoutReport(filtered, totalViews.get(), filtered.size(), critical, high, medium, low);
     }
 
     private List<VaadinLayoutIssue> analyzeFile(Path file) {
@@ -182,7 +192,10 @@ public class VaadinLayoutAnalyzer {
                     "HardcodedSize", "Medium",
                     "Hardcoded size value '" + argStr + "' used on " + methodName + "() - use relative units or theme variables instead",
                     scope + "." + methodName + "(" + argStr + ")",
-                    "Use setWidthFull(), setHeightFull(), or theme-based sizing instead of hardcoded pixels"
+                    "Use setWidthFull(), setHeightFull(), or theme-based sizing instead of hardcoded pixels",
+                    "HIGH", "VAADIN_LAYOUT_HARDCODED_SIZE",
+                    java.util.List.of("view=" + className, "element=" + scope + "." + methodName, "value=" + argStr),
+                    java.util.Map.of("viewClass", className, "routePath", routePath, "element", scope)
                 ));
             }
         }
@@ -194,7 +207,10 @@ public class VaadinLayoutAnalyzer {
                 "MissingAlignment", "Medium",
                 "Layout container '" + scope + "' has no explicit alignment set - content may not align as expected",
                 scope,
-                "Add setAlignItems(Alignment.CENTER) or appropriate alignment to " + scope
+                "Add setAlignItems(Alignment.CENTER) or appropriate alignment to " + scope,
+                "MEDIUM", "VAADIN_LAYOUT_MISSING_ALIGNMENT",
+                java.util.List.of("view=" + className, "element=" + scope),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", scope)
             ));
         }
 
@@ -205,7 +221,10 @@ public class VaadinLayoutAnalyzer {
                 "MissingDirection", "Low",
                 "Layout container '" + scope + "' has no explicit text direction set - may not support RTL languages properly",
                 scope,
-                "Add setDirection(Direction.LTR) or setDirection(Direction.RTL) based on target language"
+                "Add setDirection(Direction.LTR) or setDirection(Direction.RTL) based on target language",
+                "LOW", "VAADIN_LAYOUT_MISSING_DIRECTION",
+                java.util.List.of("view=" + className, "element=" + scope),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", scope)
             ));
         }
 
@@ -218,7 +237,10 @@ public class VaadinLayoutAnalyzer {
                     "IconAlignment", "Low",
                     "Icon added to '" + scope + "' without explicit alignment - may appear misaligned",
                     scope + ".add(icon)",
-                    "Wrap icon in a layout with setAlignItems() or use setAlignSelf() on the icon"
+                    "Wrap icon in a layout with setAlignItems() or use setAlignSelf() on the icon",
+                    "LOW", "VAADIN_LAYOUT_ICON_ALIGNMENT",
+                    java.util.List.of("view=" + className, "element=" + scope + ".add(icon)"),
+                    java.util.Map.of("viewClass", className, "routePath", routePath, "element", scope)
                 ));
             }
         }
@@ -235,7 +257,10 @@ public class VaadinLayoutAnalyzer {
                 "NavigationPlacement", "High",
                 "Navigation component '" + typeName + "' created without explicit layout wrapper - may not render correctly on all screen sizes",
                 typeName,
-                "Wrap navigation component in HorizontalLayout or VerticalLayout with explicit alignment and width"
+                "Wrap navigation component in HorizontalLayout or VerticalLayout with explicit alignment and width",
+                "HIGH", "VAADIN_LAYOUT_NAVIGATION_PLACEMENT",
+                java.util.List.of("view=" + className, "element=" + typeName),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", typeName)
             ));
         }
 
@@ -247,7 +272,10 @@ public class VaadinLayoutAnalyzer {
                 "LayoutSizing", "Low",
                 "Layout '" + typeName + "' created without explicit size - may not expand to fill available space",
                 typeName,
-                "Add setWidthFull() or setHeightFull() to ensure proper layout expansion"
+                "Add setWidthFull() or setHeightFull() to ensure proper layout expansion",
+                "LOW", "VAADIN_LAYOUT_LAYOUT_SIZING",
+                java.util.List.of("view=" + className, "element=" + typeName),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", typeName)
             ));
         }
     }

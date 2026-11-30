@@ -42,7 +42,12 @@ public class RetryTimeoutAnalyzer {
     private static final Pattern CIRCUIT_BREAKER_PATTERN =
         Pattern.compile("@CircuitBreaker|CircuitBreaker");
 
-    public RetryTimeoutAnalysisResult analyze(Path backendRoot) {
+        public RetryTimeoutAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public RetryTimeoutAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<RetryTimeoutFinding> findings = new ArrayList<>();
         List<String> classesWithRestTemplate = new ArrayList<>();
         List<String> classesWithWebClient = new ArrayList<>();
@@ -149,8 +154,10 @@ public class RetryTimeoutAnalyzer {
             ));
         }
 
-        return new RetryTimeoutAnalysisResult(
-            findings,
+                List<RetryTimeoutFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new RetryTimeoutAnalysisResult(
+            filteredFindings,
             classesWithRestTemplate.size(),
             classesWithWebClient.size(),
             classesWithRetryable.size(),
@@ -193,6 +200,18 @@ public class RetryTimeoutAnalyzer {
         private final int circuitBreakerCount;
         private final boolean hasBackoffConfig;
         private final boolean hasMaxAttemptsConfig;
+        private final String schemaVersion;
+
+                public RetryTimeoutAnalysisResult(List<RetryTimeoutFinding> findings,
+                                          int restTemplateCount,
+                                          int webClientCount,
+                                          int retryableCount,
+                                          int timeoutCount,
+                                          int circuitBreakerCount,
+                                          boolean hasBackoffConfig,
+                                          boolean hasMaxAttemptsConfig) {
+            this(findings, restTemplateCount, webClientCount, retryableCount, timeoutCount, circuitBreakerCount, hasBackoffConfig, hasMaxAttemptsConfig, "2.0");
+        }
 
         public RetryTimeoutAnalysisResult(List<RetryTimeoutFinding> findings,
                                           int restTemplateCount,
@@ -201,7 +220,7 @@ public class RetryTimeoutAnalyzer {
                                           int timeoutCount,
                                           int circuitBreakerCount,
                                           boolean hasBackoffConfig,
-                                          boolean hasMaxAttemptsConfig) {
+                                          boolean hasMaxAttemptsConfig, String schemaVersion) {
             this.findings = findings;
             this.restTemplateCount = restTemplateCount;
             this.webClientCount = webClientCount;
@@ -210,6 +229,7 @@ public class RetryTimeoutAnalyzer {
             this.circuitBreakerCount = circuitBreakerCount;
             this.hasBackoffConfig = hasBackoffConfig;
             this.hasMaxAttemptsConfig = hasMaxAttemptsConfig;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<RetryTimeoutFinding> findings() { return findings; }
@@ -236,9 +256,12 @@ public class RetryTimeoutAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Retry/Timeout Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("RestTemplate classes: ").append(restTemplateCount).append("\n");
             sb.append("WebClient classes: ").append(webClientCount).append("\n");
             sb.append("@Retryable classes: ").append(retryableCount).append("\n");

@@ -30,6 +30,7 @@ class DataFlowReportTest {
         assertEquals(1, report.getIssues().size());
         assertEquals("/api/test", report.getTraces().get(0).getEndpointPath());
         assertEquals(DataFlowIssueType.N_PLUS_ONE, report.getIssues().get(0).getType());
+        assertEquals(DataFlowReport.SCHEMA_V2, report.getSchemaVersion());
     }
 
     @Test
@@ -38,6 +39,7 @@ class DataFlowReportTest {
         
         assertTrue(report.getTraces().isEmpty());
         assertTrue(report.getIssues().isEmpty());
+        assertEquals(DataFlowReport.SCHEMA_V2, report.getSchemaVersion());
     }
 
     @Test

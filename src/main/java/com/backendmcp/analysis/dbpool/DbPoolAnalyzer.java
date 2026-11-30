@@ -44,7 +44,12 @@ public class DbPoolAnalyzer {
     private static final Pattern MIN_IDLE_PATTERN =
         Pattern.compile("min-idle|minIdle");
 
-    public DbPoolAnalysisResult analyze(Path backendRoot) {
+        public DbPoolAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public DbPoolAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<DbPoolFinding> findings = new ArrayList<>();
         List<String> datasourceConfigFiles = new ArrayList<>();
         List<String> hikariConfigClasses = new ArrayList<>();
@@ -191,8 +196,10 @@ public class DbPoolAnalyzer {
             ));
         }
 
-        return new DbPoolAnalysisResult(
-            findings,
+                List<DbPoolFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new DbPoolAnalysisResult(
+            filteredFindings,
             datasourceConfigFiles.size(),
             hikariConfigClasses.size(),
             hasHikariConfig.get(),
@@ -239,6 +246,20 @@ public class DbPoolAnalyzer {
         private final boolean hasLeakDetection;
         private final boolean hasValidationQuery;
         private final boolean hasIdleTimeout;
+        private final String schemaVersion;
+
+                public DbPoolAnalysisResult(List<DbPoolFinding> findings,
+                                    int datasourceConfigFileCount,
+                                    int hikariConfigClassCount,
+                                    boolean hasHikariConfig,
+                                    boolean hasDatasourceConfig,
+                                    boolean hasMaxPoolSize,
+                                    boolean hasConnectionTimeout,
+                                    boolean hasLeakDetection,
+                                    boolean hasValidationQuery,
+                                    boolean hasIdleTimeout) {
+            this(findings, datasourceConfigFileCount, hikariConfigClassCount, hasHikariConfig, hasDatasourceConfig, hasMaxPoolSize, hasConnectionTimeout, hasLeakDetection, hasValidationQuery, hasIdleTimeout, "2.0");
+        }
 
         public DbPoolAnalysisResult(List<DbPoolFinding> findings,
                                     int datasourceConfigFileCount,
@@ -249,7 +270,7 @@ public class DbPoolAnalyzer {
                                     boolean hasConnectionTimeout,
                                     boolean hasLeakDetection,
                                     boolean hasValidationQuery,
-                                    boolean hasIdleTimeout) {
+                                    boolean hasIdleTimeout, String schemaVersion) {
             this.findings = findings;
             this.datasourceConfigFileCount = datasourceConfigFileCount;
             this.hikariConfigClassCount = hikariConfigClassCount;
@@ -260,6 +281,7 @@ public class DbPoolAnalyzer {
             this.hasLeakDetection = hasLeakDetection;
             this.hasValidationQuery = hasValidationQuery;
             this.hasIdleTimeout = hasIdleTimeout;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<DbPoolFinding> findings() { return findings; }
@@ -288,9 +310,12 @@ public class DbPoolAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Database Connection Pool Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Has HikariCP dependency: ").append(hasHikariConfig).append("\n");
             sb.append("Has datasource config: ").append(hasDatasourceConfig).append("\n");
             sb.append("Datasource config files: ").append(datasourceConfigFileCount).append("\n");

@@ -26,7 +26,14 @@ public class DataFlowAnalyzer {
     private final TransactionalBoundaryAnalyzer transactionalBoundaryAnalyzer;
     private static final Pattern GENERIC_PATTERN = Pattern.compile("<([^<>]+)>");
 
+    private final com.backendmcp.config.DriftInspectorConfig config;
+
     public DataFlowAnalyzer(Path backendRoot, Path vaadinRoot) {
+        this(backendRoot, vaadinRoot, com.backendmcp.config.DriftInspectorConfig.defaults());
+    }
+
+    public DataFlowAnalyzer(Path backendRoot, Path vaadinRoot, com.backendmcp.config.DriftInspectorConfig config) {
+        this.config = config == null ? com.backendmcp.config.DriftInspectorConfig.defaults() : config;
         this.backendAnalyzer = new BackendAnalyzer(backendRoot);
         this.vaadinAnalyzer = new VaadinAnalyzer();
         this.taintTracker = new TaintTrackerImpl();
@@ -85,7 +92,13 @@ public class DataFlowAnalyzer {
         // Add summary issues from new analyses
         addAnalysisSummaries(issues, taintPaths, spelExpressions, repositoryQueries, transactionalBoundaries);
 
-        return new DataFlowReport(traces, issues);
+        List<DataFlowIssue> filtered = com.backendmcp.model.FindingFilter.filter(
+                issues,
+                i -> i.getSeverity() == null ? "INFO" : i.getSeverity().name(),
+                DataFlowIssue::getConfidence,
+                DataFlowIssue::getRuleId,
+                config);
+        return new DataFlowReport(traces, filtered);
     }
 
     private void checkTaintTracking(DataFlowTrace trace, List<DataFlowIssue> issues, List<TaintPath> taintPaths) {
@@ -102,7 +115,10 @@ public class DataFlowAnalyzer {
                         DataFlowSeverity.HIGH,
                         trace.getEndpointPath(),
                         "Unsanitized data flow from " + path.source().origin() + " to " + path.sink().kind(),
-                        "Ensure proper input validation and parameterized queries"
+                        "Ensure proper input validation and parameterized queries",
+                        "HIGH", "TAINT_UNSANITIZED_FLOW",
+                        java.util.List.of("source=" + path.source().origin(), "sink=" + path.sink().kind(), "endpoint=" + trace.getEndpointPath()),
+                        java.util.Map.of("source", String.valueOf(path.source().origin()), "sink", String.valueOf(path.sink().kind()))
                     ));
                 }
             }
@@ -117,7 +133,10 @@ public class DataFlowAnalyzer {
                     DataFlowSeverity.MEDIUM,
                     spel.location(),
                     "Unresolvable SpEL expression: " + spel.rawExpression() + " - " + spel.resolutionError(),
-                    "Verify bean references and type resolution in SpEL expressions"
+                    "Verify bean references and type resolution in SpEL expressions",
+                    "MEDIUM", "DATAFLOW_SPEL_UNRESOLVABLE",
+                    java.util.List.of("type=SPEL_UNRESOLVABLE", "severity=MEDIUM", "location=" + String.valueOf(spel.location())),
+                    java.util.Map.of("issueType","SPEL_UNRESOLVABLE","severity","MEDIUM")
                 ));
             }
             
@@ -128,7 +147,10 @@ public class DataFlowAnalyzer {
                         DataFlowSeverity.MEDIUM,
                         spel.location(),
                         "Unresolvable SpEL reference: " + ref.reference() + " (" + ref.kind() + ")",
-                        "Ensure referenced beans/types exist and are accessible"
+                        "Ensure referenced beans/types exist and are accessible",
+                        "MEDIUM", "DATAFLOW_SPEL_UNRESOLVABLE",
+                        java.util.List.of("type=SPEL_UNRESOLVABLE", "severity=MEDIUM", "location=" + String.valueOf(spel.location())),
+                        java.util.Map.of("issueType","SPEL_UNRESOLVABLE","severity","MEDIUM")
                     ));
                 }
             }
@@ -143,7 +165,10 @@ public class DataFlowAnalyzer {
                     DataFlowSeverity.HIGH,
                     trace.getEndpointPath(),
                     "Repository method '" + query.methodName() + "' may cause N+1 queries",
-                    "Use @EntityGraph or JOIN FETCH to load related entities"
+                    "Use @EntityGraph or JOIN FETCH to load related entities",
+                    "HIGH", "DATAFLOW_N_PLUS_ONE",
+                    java.util.List.of("type=N_PLUS_ONE", "severity=HIGH", "location=" + String.valueOf(trace.getEndpointPath())),
+                    java.util.Map.of("issueType","N_PLUS_ONE","severity","HIGH")
                 ));
             }
             
@@ -153,7 +178,10 @@ public class DataFlowAnalyzer {
                     DataFlowSeverity.HIGH,
                     query.repositoryInterface() + "." + query.methodName(),
                     "Modifying query '" + query.methodName() + "' should be executed within @Transactional",
-                    "Ensure @Transactional is present on calling service method"
+                    "Ensure @Transactional is present on calling service method",
+                    "HIGH", "DATAFLOW_MISSING_TRANSACTIONAL",
+                    java.util.List.of("type=MISSING_TRANSACTIONAL", "severity=HIGH", "location=" + String.valueOf(query.repositoryInterface() + "." + query.methodName())),
+                    java.util.Map.of("issueType","MISSING_TRANSACTIONAL","severity","HIGH")
                 ));
             }
         }
@@ -178,7 +206,10 @@ public class DataFlowAnalyzer {
                         trace.getEndpointPath(),
                         "State-changing endpoint " + trace.getHttpMethod() + " " + trace.getEndpointPath() + 
                         " calls service method '" + serviceMethod + "' without verified transactional boundary",
-                        "Add @Transactional to service method or ensure Spring @Transactional propagation"
+                        "Add @Transactional to service method or ensure Spring @Transactional propagation",
+                        "HIGH", "DATAFLOW_MISSING_TRANSACTIONAL",
+                        java.util.List.of("type=MISSING_TRANSACTIONAL", "severity=HIGH", "location=" + String.valueOf(trace.getEndpointPath())),
+                        java.util.Map.of("issueType","MISSING_TRANSACTIONAL","severity","HIGH")
                     ));
                 }
             }
@@ -192,7 +223,10 @@ public class DataFlowAnalyzer {
                 DataFlowSeverity.CRITICAL,
                 unprotectedOp,
                 "State-changing operation without transactional protection",
-                "Add @Transactional annotation to service method"
+                "Add @Transactional annotation to service method",
+                "HIGH", "DATAFLOW_MISSING_TRANSACTIONAL",
+                java.util.List.of("type=MISSING_TRANSACTIONAL", "severity=CRITICAL", "location=" + String.valueOf(unprotectedOp)),
+                java.util.Map.of("issueType","MISSING_TRANSACTIONAL","severity","CRITICAL")
             ));
         }
     }
@@ -211,29 +245,40 @@ public class DataFlowAnalyzer {
                 DataFlowSeverity.INFO,
                 "Analysis Summary",
                 "Found " + taintCount + " taint paths from controller parameters to repository queries",
-                "Review taint paths for potential security vulnerabilities"
+                "Review taint paths for potential security vulnerabilities",
+                "LOW", "DATAFLOW_TAINT_TRACKING",
+                java.util.List.of("type=TAINT_TRACKING", "severity=INFO", "location=" + String.valueOf("Analysis Summary")),
+                java.util.Map.of("issueType","TAINT_TRACKING","severity","INFO")
             ));
         }
         
         if (spelCount > 0) {
             long unresolvable = spelExpressions.stream().filter(s -> !s.isResolvable()).count();
+            DataFlowSeverity sev = unresolvable > 0 ? DataFlowSeverity.MEDIUM : DataFlowSeverity.INFO;
             issues.add(new DataFlowIssue(
                 DataFlowIssueType.SPEL_UNRESOLVABLE,
-                unresolvable > 0 ? DataFlowSeverity.MEDIUM : DataFlowSeverity.INFO,
+                sev,
                 "Analysis Summary",
                 "Found " + spelCount + " SpEL expressions (" + unresolvable + " unresolvable)",
-                "Verify all SpEL expressions resolve correctly"
+                "Verify all SpEL expressions resolve correctly",
+                sev == DataFlowSeverity.MEDIUM ? "MEDIUM" : "LOW", "DATAFLOW_SPEL_UNRESOLVABLE",
+                java.util.List.of("type=SPEL_UNRESOLVABLE", "severity=" + sev, "location=Analysis Summary", "unresolvable=" + unresolvable),
+                java.util.Map.of("issueType","SPEL_UNRESOLVABLE","severity",sev.name())
             ));
         }
         
         if (queryCount > 0) {
             long complex = queries.stream().filter(q -> q.complexity() == RepositoryQuery.QueryComplexity.COMPLEX).count();
+            DataFlowSeverity sev = complex > 0 ? DataFlowSeverity.MEDIUM : DataFlowSeverity.INFO;
             issues.add(new DataFlowIssue(
                 DataFlowIssueType.REPOSITORY_QUERY_COMPLEXITY,
-                complex > 0 ? DataFlowSeverity.MEDIUM : DataFlowSeverity.INFO,
+                sev,
                 "Analysis Summary",
                 "Analyzed " + queryCount + " repository queries (" + complex + " complex)",
-                "Review complex queries for performance optimization"
+                "Review complex queries for performance optimization",
+                sev == DataFlowSeverity.MEDIUM ? "MEDIUM" : "LOW", "DATAFLOW_REPOSITORY_QUERY_COMPLEXITY",
+                java.util.List.of("type=REPOSITORY_QUERY_COMPLEXITY", "severity=" + sev, "location=Analysis Summary", "complex=" + complex),
+                java.util.Map.of("issueType","REPOSITORY_QUERY_COMPLEXITY","severity",sev.name())
             ));
         }
         
@@ -244,7 +289,10 @@ public class DataFlowAnalyzer {
                 DataFlowSeverity.INFO,
                 "Analysis Summary",
                 "Analyzed " + boundaryCount + " transactional boundaries (" + transactional + " transactional)",
-                "Verify transactional boundaries cover all state-changing operations"
+                "Verify transactional boundaries cover all state-changing operations",
+                "LOW", "DATAFLOW_TRANSACTIONAL_BOUNDARY",
+                java.util.List.of("type=TRANSACTIONAL_BOUNDARY", "severity=INFO", "location=" + String.valueOf("Analysis Summary")),
+                java.util.Map.of("issueType","TRANSACTIONAL_BOUNDARY","severity","INFO")
             ));
         }
     }
@@ -330,7 +378,10 @@ public class DataFlowAnalyzer {
                 DataFlowSeverity.HIGH,
                 trace.getEndpointPath(),
                 "N+1 query risk: " + trace.getEntities().size() + " entities accessed in " + trace.getHttpMethod() + " " + trace.getEndpointPath(),
-                "Use @EntityGraph or JOIN FETCH to load related entities in single query"
+                "Use @EntityGraph or JOIN FETCH to load related entities in single query",
+                "HIGH", "DATAFLOW_N_PLUS_ONE",
+                java.util.List.of("type=N_PLUS_ONE", "severity=HIGH", "location=" + String.valueOf(trace.getEndpointPath())),
+                java.util.Map.of("issueType","N_PLUS_ONE","severity","HIGH")
             ));
         }
         // Check repository queries for N+1 potential
@@ -341,7 +392,10 @@ public class DataFlowAnalyzer {
                     DataFlowSeverity.MEDIUM,
                     trace.getEndpointPath(),
                     "Repository method '" + query.methodName() + "' may cause N+1 queries",
-                    "Use @EntityGraph or JOIN FETCH to load related entities"
+                    "Use @EntityGraph or JOIN FETCH to load related entities",
+                    "MEDIUM", "DATAFLOW_N_PLUS_ONE",
+                    java.util.List.of("type=N_PLUS_ONE", "severity=MEDIUM", "location=" + String.valueOf(trace.getEndpointPath())),
+                    java.util.Map.of("issueType","N_PLUS_ONE","severity","MEDIUM")
                 ));
             }
         }
@@ -357,7 +411,10 @@ public class DataFlowAnalyzer {
                     trace.getEndpointPath(),
                     "State-changing endpoint " + trace.getHttpMethod() + " " + trace.getEndpointPath() + 
                     " calls service method '" + methodName + "' without verified @Transactional",
-                    "Add @Transactional to service method or ensure Spring @Transactional propagation"
+                    "Add @Transactional to service method or ensure Spring @Transactional propagation",
+                    "HIGH", "DATAFLOW_MISSING_TRANSACTIONAL",
+                    java.util.List.of("type=MISSING_TRANSACTIONAL", "severity=HIGH", "location=" + String.valueOf(trace.getEndpointPath())),
+                    java.util.Map.of("issueType","MISSING_TRANSACTIONAL","severity","HIGH")
                 ));
             }
         }
@@ -367,7 +424,10 @@ public class DataFlowAnalyzer {
                 DataFlowSeverity.MEDIUM,
                 trace.getServiceClass() != null ? trace.getServiceClass() : "unknown",
                 "Service method '" + trace.getServiceMethod() + "' modifies data but @Transactional not verified",
-                "Add @Transactional annotation to service method"
+                "Add @Transactional annotation to service method",
+                "MEDIUM", "DATAFLOW_MISSING_TRANSACTIONAL",
+                java.util.List.of("type=MISSING_TRANSACTIONAL", "severity=MEDIUM", "location=" + String.valueOf(trace.getServiceClass() != null ? trace.getServiceClass() : "unknown")),
+                java.util.Map.of("issueType","MISSING_TRANSACTIONAL","severity","MEDIUM")
             ));
         }
     }
@@ -379,7 +439,10 @@ public class DataFlowAnalyzer {
                 DataFlowSeverity.MEDIUM,
                 trace.getEndpointPath(),
                 "Lazy loading risk: " + trace.getEntities().size() + " entities may trigger lazy loading in controller",
-                "Ensure @Transactional spans controller method or use DTO projection"
+                "Ensure @Transactional spans controller method or use DTO projection",
+                "MEDIUM", "DATAFLOW_LAZY_LOADING",
+                java.util.List.of("type=LAZY_LOADING", "severity=MEDIUM", "location=" + String.valueOf(trace.getEndpointPath())),
+                java.util.Map.of("issueType","LAZY_LOADING","severity","MEDIUM")
             ));
         }
         if (trace.getEntities().size() > 0) {
@@ -388,7 +451,10 @@ public class DataFlowAnalyzer {
                 DataFlowSeverity.LOW,
                 trace.getEndpointPath(),
                 "Entities may have lazy collections accessed in view layer",
-                "Use DTOs with explicit fetch or @EntityGraph for view rendering"
+                "Use DTOs with explicit fetch or @EntityGraph for view rendering",
+                "LOW", "DATAFLOW_LAZY_LOADING",
+                java.util.List.of("type=LAZY_LOADING", "severity=LOW", "location=" + String.valueOf(trace.getEndpointPath())),
+                java.util.Map.of("issueType","LAZY_LOADING","severity","LOW")
             ));
         }
     }
@@ -400,7 +466,10 @@ public class DataFlowAnalyzer {
                 DataFlowSeverity.MEDIUM,
                 view.viewClass(),
                 "Vaadin view '" + view.viewClass() + "' uses Grid/Binder - may trigger lazy loading in UI",
-                "Ensure service returns fully loaded DTOs or use @EntityGraph in service"
+                "Ensure service returns fully loaded DTOs or use @EntityGraph in service",
+                "MEDIUM", "DATAFLOW_LAZY_LOADING",
+                java.util.List.of("type=LAZY_LOADING", "severity=MEDIUM", "location=" + String.valueOf(view.viewClass())),
+                java.util.Map.of("issueType","LAZY_LOADING","severity","MEDIUM")
             ));
         }
     }

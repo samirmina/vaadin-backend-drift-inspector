@@ -1,5 +1,7 @@
 package com.backendmcp.mcp;
 
+import com.backendmcp.config.ConfigLoader;
+import com.backendmcp.config.DriftInspectorConfig;
 import com.backendmcp.platform.TargetProject;
 import com.backendmcp.vaadin.NavigationAnalyzer;
 import com.backendmcp.vaadin.NavigationReport;
@@ -55,10 +57,10 @@ public class VaadinAnalysisConsolidatedConfig {
                     if (targetProject.isPresent() && multiModule) {
                         List<TargetProject> allProjects = targetProject.get().allProjects();
                         for (TargetProject module : allProjects) {
-                            allResults.add(analyzeVaadinModule(module.root(), mode, outputFormat));
+                            allResults.add(analyzeVaadinModule(module.root(), mode, outputFormat, configFile));
                         }
                     } else {
-                        allResults.add(analyzeVaadinModule(vaadinRoot, mode, outputFormat));
+                        allResults.add(analyzeVaadinModule(vaadinRoot, mode, outputFormat, configFile));
                     }
                     
                     return toJson(Map.of("modules", allResults));
@@ -66,7 +68,8 @@ public class VaadinAnalysisConsolidatedConfig {
                 McpToolsConfig::coverageGateFromArgs);
     }
     
-    private Map<String, Object> analyzeVaadinModule(Path vaadinRoot, String mode, String outputFormat) {
+    private Map<String, Object> analyzeVaadinModule(Path vaadinRoot, String mode, String outputFormat, String configFile) {
+        DriftInspectorConfig config = ConfigLoader.load(Paths.get(configFile));
         StringBuilder sb = new StringBuilder();
         
         switch (mode) {
@@ -90,17 +93,17 @@ public class VaadinAnalysisConsolidatedConfig {
                 break;
             }
             case "layout": {
-                VaadinLayoutReport report = new VaadinLayoutAnalyzer().analyze(vaadinRoot);
+                VaadinLayoutReport report = new VaadinLayoutAnalyzer().analyze(vaadinRoot, config);
                 sb.append(report.toSummary());
                 break;
             }
             case "styling": {
-                VaadinStyleReport report = new VaadinStyleAnalyzer().analyze(vaadinRoot);
+                VaadinStyleReport report = new VaadinStyleAnalyzer().analyze(vaadinRoot, config);
                 sb.append(report.toSummary());
                 break;
             }
             case "accessibility": {
-                VaadinAccessibilityReport report = new VaadinAccessibilityAnalyzer().analyze(vaadinRoot);
+                VaadinAccessibilityReport report = new VaadinAccessibilityAnalyzer().analyze(vaadinRoot, config);
                 sb.append(report.toSummary());
                 break;
             }
@@ -134,10 +137,10 @@ public class VaadinAnalysisConsolidatedConfig {
                     if (targetProject.isPresent() && multiModule) {
                         List<TargetProject> allProjects = targetProject.get().allProjects();
                         for (TargetProject module : allProjects) {
-                            allResults.add(verifyVaadinModule(module.root(), check));
+                            allResults.add(verifyVaadinModule(module.root(), check, configFile));
                         }
                     } else {
-                        allResults.add(verifyVaadinModule(vaadinRoot, check));
+                        allResults.add(verifyVaadinModule(vaadinRoot, check, configFile));
                     }
                     
                     return toJson(Map.of("modules", allResults));
@@ -145,17 +148,18 @@ public class VaadinAnalysisConsolidatedConfig {
                 McpToolsConfig::coverageGateFromArgs);
     }
     
-    private Map<String, Object> verifyVaadinModule(Path vaadinRoot, String check) {
+    private Map<String, Object> verifyVaadinModule(Path vaadinRoot, String check, String configFile) {
+        DriftInspectorConfig config = ConfigLoader.load(Paths.get(configFile));
         StringBuilder sb = new StringBuilder();
         
         switch (check) {
             case "styling": {
-                VaadinStyleReport report = new VaadinStyleAnalyzer().analyze(vaadinRoot);
+                VaadinStyleReport report = new VaadinStyleAnalyzer().analyze(vaadinRoot, config);
                 sb.append(report.toSummary());
                 break;
             }
             case "accessibility": {
-                VaadinAccessibilityReport report = new VaadinAccessibilityAnalyzer().analyze(vaadinRoot);
+                VaadinAccessibilityReport report = new VaadinAccessibilityAnalyzer().analyze(vaadinRoot, config);
                 sb.append(report.toSummary());
                 break;
             }
@@ -165,8 +169,8 @@ public class VaadinAnalysisConsolidatedConfig {
                 break;
             }
             case "all": {
-                VaadinStyleReport styleReport = new VaadinStyleAnalyzer().analyze(vaadinRoot);
-                VaadinAccessibilityReport a11yReport = new VaadinAccessibilityAnalyzer().analyze(vaadinRoot);
+                VaadinStyleReport styleReport = new VaadinStyleAnalyzer().analyze(vaadinRoot, config);
+                VaadinAccessibilityReport a11yReport = new VaadinAccessibilityAnalyzer().analyze(vaadinRoot, config);
                 VaadinLayoutFixResult fixReport = new VaadinLayoutFixer().fix(vaadinRoot);
 
                 sb.append("=== Styling Verification ===\n").append(styleReport.toSummary()).append("\n\n");

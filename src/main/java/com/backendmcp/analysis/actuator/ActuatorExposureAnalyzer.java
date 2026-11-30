@@ -44,7 +44,12 @@ public class ActuatorExposureAnalyzer {
     private static final Pattern TRACE_ENDPOINT_PATTERN =
         Pattern.compile("endpoint\\.httptrace|endpoint\\.trace");
 
-    public ActuatorExposureAnalysisResult analyze(Path backendRoot) {
+        public ActuatorExposureAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public ActuatorExposureAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<ActuatorExposureFinding> findings = new ArrayList<>();
         List<String> exposedEndpoints = new ArrayList<>();
         List<String> sensitiveEndpoints = new ArrayList<>();
@@ -173,8 +178,10 @@ public class ActuatorExposureAnalyzer {
             ));
         }
 
-        return new ActuatorExposureAnalysisResult(
-            findings,
+                List<ActuatorExposureFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new ActuatorExposureAnalysisResult(
+            filteredFindings,
             exposedEndpoints.size(),
             sensitiveEndpoints.size(),
             hasActuatorDep.get(),
@@ -222,6 +229,17 @@ public class ActuatorExposureAnalyzer {
         private final boolean hasExposureConfig;
         private final boolean hasHealthConfig;
         private final boolean hasInfoConfig;
+        private final String schemaVersion;
+
+                public ActuatorExposureAnalysisResult(List<ActuatorExposureFinding> findings,
+                                              int exposedEndpointCount,
+                                              int sensitiveEndpointCount,
+                                              boolean hasActuatorDep,
+                                              boolean hasExposureConfig,
+                                              boolean hasHealthConfig,
+                                              boolean hasInfoConfig) {
+            this(findings, exposedEndpointCount, sensitiveEndpointCount, hasActuatorDep, hasExposureConfig, hasHealthConfig, hasInfoConfig, "2.0");
+        }
 
         public ActuatorExposureAnalysisResult(List<ActuatorExposureFinding> findings,
                                               int exposedEndpointCount,
@@ -229,7 +247,7 @@ public class ActuatorExposureAnalyzer {
                                               boolean hasActuatorDep,
                                               boolean hasExposureConfig,
                                               boolean hasHealthConfig,
-                                              boolean hasInfoConfig) {
+                                              boolean hasInfoConfig, String schemaVersion) {
             this.findings = findings;
             this.exposedEndpointCount = exposedEndpointCount;
             this.sensitiveEndpointCount = sensitiveEndpointCount;
@@ -237,6 +255,7 @@ public class ActuatorExposureAnalyzer {
             this.hasExposureConfig = hasExposureConfig;
             this.hasHealthConfig = hasHealthConfig;
             this.hasInfoConfig = hasInfoConfig;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<ActuatorExposureFinding> findings() { return findings; }
@@ -262,9 +281,12 @@ public class ActuatorExposureAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Actuator Exposure Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Has actuator dependency: ").append(hasActuatorDep).append("\n");
             sb.append("Has exposure config: ").append(hasExposureConfig).append("\n");
             sb.append("Has health config: ").append(hasHealthConfig).append("\n");

@@ -6,6 +6,7 @@ import com.backendmcp.analysis.quality.CodeQualityAnalyzer;
 import com.backendmcp.analysis.quality.CodeQualityAnalyzer.CodeQualityAnalysisResult;
 import com.backendmcp.analysis.vulnerability.DependencyVulnerabilityScanner;
 import com.backendmcp.analysis.vulnerability.DependencyVulnerabilityScanner.DependencyVulnerabilityAnalysisResult;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,6 +18,8 @@ import java.util.Map;
 /**
  * Tier 3 Batch 1 MCP tools: vulnerability, license, code quality analyzers.
  * <p>
+ * Overlap isolation: dependency vulnerability/license scanning overlaps with Maven/Semgrep MCP.
+ * Disabled by default; enable with mcp.tools.overlap.enabled=true.
  * Registers tools for:
  * <ul>
  *   <li>{@code scan_dependency_vulnerabilities} — dependency versions, unpinned versions, LATEST/RELEASE</li>
@@ -25,6 +28,7 @@ import java.util.Map;
  * </ul>
  */
 @Configuration
+@ConditionalOnProperty(prefix = "mcp.tools.overlap", name = "enabled", havingValue = "true", matchIfMissing = false)
 public class Tier3Batch1ToolsConfig {
 
     /* --------------------------------------------------------------- */

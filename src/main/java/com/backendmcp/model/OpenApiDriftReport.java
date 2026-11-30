@@ -7,6 +7,8 @@ import java.util.Map;
 
 @JsonAutoDetect(fieldVisibility = Visibility.ANY, getterVisibility = Visibility.NONE, isGetterVisibility = Visibility.NONE)
 public class OpenApiDriftReport {
+    public static final String SCHEMA_V2 = "2.0";
+    private final String schemaVersion;
     private final List<OpenApiDrift> drifts;
     private final int totalDrifts;
     private final int criticalCount;
@@ -24,6 +26,18 @@ public class OpenApiDriftReport {
                               int lowCount,
                               int infoCount,
                               Map<String, Integer> driftsByType) {
+        this(SCHEMA_V2, drifts, totalDrifts, criticalCount, highCount, mediumCount, lowCount, infoCount, driftsByType);
+    }
+
+    public OpenApiDriftReport(String schemaVersion, List<OpenApiDrift> drifts,
+                              int totalDrifts,
+                              int criticalCount,
+                              int highCount,
+                              int mediumCount,
+                              int lowCount,
+                              int infoCount,
+                              Map<String, Integer> driftsByType) {
+        this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? SCHEMA_V2 : schemaVersion;
         this.drifts = drifts;
         this.totalDrifts = totalDrifts;
         this.criticalCount = criticalCount;
@@ -34,6 +48,7 @@ public class OpenApiDriftReport {
         this.driftsByType = driftsByType;
     }
 
+    public String schemaVersion() { return schemaVersion; }
     public List<OpenApiDrift> drifts() { return drifts; }
     public int totalDrifts() { return totalDrifts; }
     public int criticalCount() { return criticalCount; }
@@ -42,6 +57,11 @@ public class OpenApiDriftReport {
     public int lowCount() { return lowCount; }
     public int infoCount() { return infoCount; }
     public Map<String, Integer> driftsByType() { return driftsByType; }
+
+    public String toSummary() {
+        return "OpenAPI Drift Report (schema " + schemaVersion + "): " + totalDrifts + " drifts" +
+                " (critical=" + criticalCount + ", high=" + highCount + ", medium=" + mediumCount + ", low=" + lowCount + ", info=" + infoCount + ")";
+    }
 
     public static OpenApiDriftReport fromDrifts(List<OpenApiDrift> drifts) {
         int[] counts = new int[5]; // CRITICAL, HIGH, MEDIUM, LOW, INFO
@@ -54,7 +74,7 @@ public class OpenApiDriftReport {
         }
         
         return new OpenApiDriftReport(
-            drifts, drifts.size(), counts[0], counts[1], counts[2], counts[3], counts[4], byType
+            SCHEMA_V2, drifts, drifts.size(), counts[0], counts[1], counts[2], counts[3], counts[4], byType
         );
     }
     

@@ -47,6 +47,10 @@ public class LicenseComplianceScanner {
         Pattern.compile("(?i)license\\s*[:=]\\s*[\"']([^\"']+)[\"']");
 
     public LicenseComplianceAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public LicenseComplianceAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
         List<LicenseComplianceFinding> findings = new ArrayList<>();
         List<DependencyLicenseInfo> dependencies = new ArrayList<>();
         AtomicInteger gplCount = new AtomicInteger(0);
@@ -245,6 +249,19 @@ public class LicenseComplianceScanner {
         private final int apacheCount;
         private final int bsdCount;
         private final int unknownLicenseCount;
+        private final String schemaVersion;
+
+                public LicenseComplianceAnalysisResult(List<LicenseComplianceFinding> findings,
+                                               List<DependencyLicenseInfo> dependencies,
+                                               int totalDependenciesWithLicense,
+                                               int gplCount,
+                                               int lgplCount,
+                                               int mitCount,
+                                               int apacheCount,
+                                               int bsdCount,
+                                               int unknownLicenseCount) {
+            this(findings, dependencies, totalDependenciesWithLicense, gplCount, lgplCount, mitCount, apacheCount, bsdCount, unknownLicenseCount, "2.0");
+        }
 
         public LicenseComplianceAnalysisResult(List<LicenseComplianceFinding> findings,
                                                List<DependencyLicenseInfo> dependencies,
@@ -254,7 +271,7 @@ public class LicenseComplianceScanner {
                                                int mitCount,
                                                int apacheCount,
                                                int bsdCount,
-                                               int unknownLicenseCount) {
+                                               int unknownLicenseCount, String schemaVersion) {
             this.findings = findings;
             this.dependencies = dependencies;
             this.totalDependenciesWithLicense = totalDependenciesWithLicense;
@@ -264,6 +281,7 @@ public class LicenseComplianceScanner {
             this.apacheCount = apacheCount;
             this.bsdCount = bsdCount;
             this.unknownLicenseCount = unknownLicenseCount;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<LicenseComplianceFinding> findings() { return findings; }
@@ -291,9 +309,12 @@ public class LicenseComplianceScanner {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== License Compliance Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Total dependencies with license: ").append(totalDependenciesWithLicense).append("\n");
             sb.append("GPL licenses: ").append(gplCount).append("\n");
             sb.append("LGPL licenses: ").append(lgplCount).append("\n");

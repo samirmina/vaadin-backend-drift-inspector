@@ -242,6 +242,20 @@ class MultiTenancyAnalyzerTest {
                 java.util.List.of(), 0,0,0,0,0,false);
         assertFalse(empty.hasCritical());
         assertFalse(empty.hasHigh());
+        assertTrue(empty.toSummary().contains("Schema version: 2.0"));
+    }
+
+    @Test
+    void schemaVersionDefaultsAndAccessors() {
+        MultiTenancyAnalyzer.MultiTenancyAnalysisResult r1 = new MultiTenancyAnalyzer.MultiTenancyAnalysisResult(
+                java.util.List.of(), 0,0,0,0,0,false, null);
+        assertEquals("2.0", r1.schemaVersion());
+        MultiTenancyAnalyzer.MultiTenancyAnalysisResult r2 = new MultiTenancyAnalyzer.MultiTenancyAnalysisResult(
+                java.util.List.of(), 0,0,0,0,0,false, " ");
+        assertEquals("2.0", r2.schemaVersion());
+        MultiTenancyAnalyzer.MultiTenancyAnalysisResult r3 = new MultiTenancyAnalyzer.MultiTenancyAnalysisResult(
+                java.util.List.of(), 0,0,0,0,0,false, "3.0");
+        assertEquals("3.0", r3.schemaVersion());
     }
 
 }

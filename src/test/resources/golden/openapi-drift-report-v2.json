@@ -1,0 +1,28 @@
+{
+  "schemaVersion" : "2.0",
+  "drifts" : [ {
+    "type" : "CONTROLLER_NOT_IN_OPENAPI",
+    "severity" : "HIGH",
+    "location" : "loc",
+    "description" : "desc",
+    "recommendation" : "rec",
+    "controllerEndpoint" : "GET /a",
+    "openApiPath" : "",
+    "vaadinPath" : "",
+    "details" : { },
+    "confidence" : "HIGH",
+    "ruleId" : "RULE",
+    "evidence" : [ "e1" ],
+    "metadata" : { },
+    "schemaVersion" : "2.0"
+  } ],
+  "totalDrifts" : 1,
+  "criticalCount" : 0,
+  "highCount" : 1,
+  "mediumCount" : 0,
+  "lowCount" : 0,
+  "infoCount" : 0,
+  "driftsByType" : {
+    "CONTROLLER_NOT_IN_OPENAPI" : 1
+  }
+}

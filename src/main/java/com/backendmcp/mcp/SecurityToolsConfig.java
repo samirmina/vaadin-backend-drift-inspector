@@ -5,6 +5,7 @@ import com.backendmcp.security.SecurityDeepScanReport;
 import com.backendmcp.security.SecurityFinding;
 import com.backendmcp.security.SecurityIntentAnalyzer;
 import com.backendmcp.security.SecurityIntentReport;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,8 +16,13 @@ import java.util.Map;
 
 /**
  * Security-related MCP tools.
+ * <p>
+ * Overlap isolation: these tools overlap with Semgrep MCP (broad SAST/rule engine).
+ * They remain available for Spring/Vaadin-aware context but are disabled by default
+ * to avoid duplicate MCP surface area. Enable with mcp.tools.overlap.enabled=true.
  */
 @Configuration
+@ConditionalOnProperty(prefix = "mcp.tools.overlap", name = "enabled", havingValue = "true", matchIfMissing = false)
 public class SecurityToolsConfig {
 
     @Bean

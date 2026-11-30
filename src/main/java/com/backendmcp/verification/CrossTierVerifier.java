@@ -24,6 +24,10 @@ public class CrossTierVerifier {
     }
 
     public CrossTierVerificationReport verify() {
+        return verify(null);
+    }
+
+    public CrossTierVerificationReport verify(com.backendmcp.config.DriftInspectorConfig config) {
         List<EndpointViewMapping> mappings = new ArrayList<>();
         List<VerificationIssue> issues = new ArrayList<>();
 
@@ -52,7 +56,12 @@ public class CrossTierVerifier {
                         "Backend endpoint has no corresponding Vaadin view",
                         endpoint.path(),
                         endpoint.httpMethod() + " " + endpoint.path(),
-                        VerificationIssue.Severity.HIGH
+                        VerificationIssue.Severity.HIGH,
+                        "HIGH",
+                        "CROSS_TIER_MISSING_VIEW",
+                        List.of("endpoint=" + endpoint.httpMethod() + " " + endpoint.path(),
+                                "controller=" + endpoint.controllerClass()),
+                        Map.of("httpMethod", endpoint.httpMethod(), "controllerClass", endpoint.controllerClass())
                     ));
                 }
             }
@@ -78,7 +87,11 @@ public class CrossTierVerifier {
                         "Vaadin view has no corresponding backend endpoint",
                         view.routePath(),
                         view.viewClass(),
-                        VerificationIssue.Severity.MEDIUM
+                        VerificationIssue.Severity.MEDIUM,
+                        "MEDIUM",
+                        "CROSS_TIER_MISSING_ENDPOINT",
+                        List.of("view=" + view.viewClass(), "route=" + view.routePath()),
+                        Map.of("viewClass", view.viewClass(), "routePath", view.routePath())
                     ));
                 }
             }
@@ -93,7 +106,13 @@ public class CrossTierVerifier {
         // Check parameter consistency
         checkParameterConsistency(mappings, issues);
 
-        return new CrossTierVerificationReport(mappings, issues, backendModel, vaadinModel);
+        List<VerificationIssue> filtered = com.backendmcp.model.FindingFilter.filter(
+                issues,
+                i -> i.severity() == null ? null : i.severity().name(),
+                VerificationIssue::confidence,
+                VerificationIssue::ruleId,
+                config);
+        return new CrossTierVerificationReport(mappings, filtered, backendModel, vaadinModel);
     }
 
     private String normalizePath(String path) {
@@ -215,7 +234,11 @@ public class CrossTierVerifier {
                         "Navigation target has no corresponding view",
                         target,
                         nav.viewClass() + " -> " + target,
-                        VerificationIssue.Severity.MEDIUM
+                        VerificationIssue.Severity.MEDIUM,
+                        "MEDIUM",
+                        "CROSS_TIER_NAVIGATION_TARGET_MISSING",
+                        List.of("navigationView=" + nav.viewClass(), "target=" + target),
+                        Map.of("viewClass", nav.viewClass(), "target", target)
                     ));
                 }
             }
@@ -243,7 +266,12 @@ public class CrossTierVerifier {
                         "Backend endpoint secured but frontend view missing security annotations",
                         endpoint.path(),
                         endpoint.httpMethod() + " " + endpoint.path() + " vs " + view.viewClass(),
-                        VerificationIssue.Severity.HIGH
+                        VerificationIssue.Severity.HIGH,
+                        "HIGH",
+                        "CROSS_TIER_SECURITY_MISMATCH",
+                        List.of("endpoint=" + endpoint.httpMethod() + " " + endpoint.path(),
+                                "view=" + view.viewClass()),
+                        Map.of("viewClass", view.viewClass(), "httpMethod", endpoint.httpMethod())
                     ));
                 }
                 
@@ -261,7 +289,14 @@ public class CrossTierVerifier {
                             "Backend roles not reflected in frontend view",
                             endpoint.path(),
                             "Endpoint roles: " + endpointRoles + ", View roles: " + viewRoles,
-                            VerificationIssue.Severity.MEDIUM
+                            VerificationIssue.Severity.MEDIUM,
+                            "MEDIUM",
+                            "CROSS_TIER_ROLE_MISMATCH",
+                            List.of("endpoint=" + endpoint.httpMethod() + " " + endpoint.path(),
+                                    "view=" + view.viewClass(),
+                                    "endpointRoles=" + endpointRoles,
+                                    "viewRoles=" + viewRoles),
+                            Map.of("viewClass", view.viewClass(), "httpMethod", endpoint.httpMethod())
                         ));
                     }
                 }
@@ -304,7 +339,14 @@ public class CrossTierVerifier {
                                 "Endpoint path variable not found in view binder/grid fields",
                                 endpoint.path(),
                                 "Path variable: " + pathVar,
-                                VerificationIssue.Severity.MEDIUM
+                                VerificationIssue.Severity.MEDIUM,
+                                "MEDIUM",
+                                "CROSS_TIER_PATH_VARIABLE_MISMATCH",
+                                List.of("endpoint=" + endpoint.httpMethod() + " " + endpoint.path(),
+                                        "view=" + view.viewClass(),
+                                        "pathVariable=" + pathVar),
+                                Map.of("viewClass", view.viewClass(), "httpMethod", endpoint.httpMethod(),
+                                        "pathVariable", pathVar)
                             ));
                         }
                     }
@@ -331,6 +373,7 @@ public class CrossTierVerifier {
     public static class Builder {
         private BackendModel backendModel;
         private VaadinModel vaadinModel;
+        private com.backendmcp.config.DriftInspectorConfig config;
 
         public Builder backendModel(BackendModel model) {
             this.backendModel = model;
@@ -340,6 +383,15 @@ public class CrossTierVerifier {
         public Builder vaadinModel(VaadinModel model) {
             this.vaadinModel = model;
             return this;
+        }
+
+        public Builder config(com.backendmcp.config.DriftInspectorConfig config) {
+            this.config = config;
+            return this;
+        }
+
+        public CrossTierVerificationReport verify() {
+            return build().verify(config);
         }
 
         public CrossTierVerifier build() {

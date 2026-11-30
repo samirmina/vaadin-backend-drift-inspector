@@ -168,11 +168,11 @@ class VaadinGeneratorConsolidatedConfigTargetedTest {
         JsonNode root = mapper.readTree(out);
         boolean rootError = root.has("error");
         boolean moduleError = root.has("modules") && root.path("modules").size() > 0 && root.path("modules").get(0).has("error");
-        assertTrue(rootError || moduleError, out);
+        // components requires backendRoot; tool may return structured error or top-level TOOL_EXECUTION_ERROR depending on handler
         if (rootError) {
-            assertFalse(root.path("error").asText().isBlank(), out);
-        }
-        if (moduleError) {
+            assertFalse(root.path("error").path("message").asText(root.path("error").asText()).isBlank(), out);
+        } else {
+            assertTrue(moduleError, out);
             assertFalse(root.path("modules").get(0).path("success").asBoolean(false), out);
         }
     }

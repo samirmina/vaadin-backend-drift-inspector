@@ -10,6 +10,7 @@ import com.backendmcp.analysis.swagger.SwaggerExposureAnalyzer;
 import com.backendmcp.analysis.swagger.SwaggerExposureAnalyzer.SwaggerExposureAnalysisResult;
 import com.backendmcp.analysis.versioning.ApiVersioningAnalyzer;
 import com.backendmcp.analysis.versioning.ApiVersioningAnalyzer.ApiVersioningAnalysisResult;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,6 +22,8 @@ import java.util.Map;
 /**
  * Tier 2 Batch 5 MCP tools: API and exposure analyzers.
  * <p>
+ * Overlap isolation: API versioning/backward-compat/swagger exposure overlap with Specmatic/Swagger MCP.
+ * Disabled by default; enable with mcp.tools.overlap.enabled=true.
  * Registers tools for:
  * <ul>
  *   <li>{@code analyze_api_versioning} — API versioning strategy, deprecated endpoints</li>
@@ -31,6 +34,7 @@ import java.util.Map;
  * </ul>
  */
 @Configuration
+@ConditionalOnProperty(prefix = "mcp.tools.overlap", name = "enabled", havingValue = "true", matchIfMissing = false)
 public class Tier2Batch5ToolsConfig {
 
     /* --------------------------------------------------------------- */

@@ -43,7 +43,12 @@ public class ExceptionHandlingAnalyzer {
     private static final Pattern CUSTOM_EXCEPTION_PATTERN =
         Pattern.compile("class\\s+(\\w+Exception)\\s+extends");
 
-    public ExceptionHandlingAnalysisResult analyze(Path backendRoot) {
+        public ExceptionHandlingAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public ExceptionHandlingAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<ExceptionFinding> findings = new ArrayList<>();
         List<String> controllerClasses = new ArrayList<>();
         List<String> adviceClasses = new ArrayList<>();
@@ -162,8 +167,10 @@ public class ExceptionHandlingAnalyzer {
             ));
         }
 
-        return new ExceptionHandlingAnalysisResult(
-            findings,
+                List<ExceptionFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new ExceptionHandlingAnalysisResult(
+            filteredFindings,
             controllerClasses.size(),
             adviceClasses.size(),
             customExceptions.size(),
@@ -200,17 +207,27 @@ public class ExceptionHandlingAnalyzer {
         private final int adviceCount;
         private final int customExceptionCount;
         private final boolean hasGlobalAdvice;
+        private final String schemaVersion;
+
+                public ExceptionHandlingAnalysisResult(List<ExceptionFinding> findings,
+                                               int controllerCount,
+                                               int adviceCount,
+                                               int customExceptionCount,
+                                               boolean hasGlobalAdvice) {
+            this(findings, controllerCount, adviceCount, customExceptionCount, hasGlobalAdvice, "2.0");
+        }
 
         public ExceptionHandlingAnalysisResult(List<ExceptionFinding> findings,
                                                int controllerCount,
                                                int adviceCount,
                                                int customExceptionCount,
-                                               boolean hasGlobalAdvice) {
+                                               boolean hasGlobalAdvice, String schemaVersion) {
             this.findings = findings;
             this.controllerCount = controllerCount;
             this.adviceCount = adviceCount;
             this.customExceptionCount = customExceptionCount;
             this.hasGlobalAdvice = hasGlobalAdvice;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<ExceptionFinding> findings() { return findings; }
@@ -234,9 +251,12 @@ public class ExceptionHandlingAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Exception Handling Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Controllers: ").append(controllerCount).append("\n");
             sb.append("Global exception handlers (@ControllerAdvice): ").append(adviceCount).append("\n");
             sb.append("Custom exceptions: ").append(customExceptionCount).append("\n");

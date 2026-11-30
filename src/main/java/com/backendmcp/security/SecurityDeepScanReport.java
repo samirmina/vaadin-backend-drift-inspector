@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 @JsonAutoDetect(fieldVisibility = Visibility.ANY, getterVisibility = Visibility.NONE, isGetterVisibility = Visibility.NONE)
 public class SecurityDeepScanReport {
     private final List<SecurityFinding> findings;
+    private final String schemaVersion = "2.0";
 
     public SecurityDeepScanReport(List<SecurityFinding> findings) {
         this.findings = findings;
@@ -41,5 +42,12 @@ public class SecurityDeepScanReport {
 
     public boolean hasCriticalFindings() {
         return findings.stream().anyMatch(f -> f.getSeverity() == SecuritySeverity.CRITICAL);
+    }
+    public String schemaVersion() { return schemaVersion; }
+    public String getSchemaVersion() { return schemaVersion; }
+
+    public String toSummary() {
+        return "Security Deep Scan Report (schema " + schemaVersion + "): " + findings.size() + " findings" +
+                " (critical=" + getCriticalCount() + ", high=" + getHighCount() + ", medium=" + getMediumCount() + ", low=" + getLowCount() + ")";
     }
 }

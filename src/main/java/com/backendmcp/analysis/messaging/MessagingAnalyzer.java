@@ -46,7 +46,12 @@ public class MessagingAnalyzer {
     private static final Pattern MESSAGE_CONVERTER_PATTERN =
         Pattern.compile("MessageConverter");
 
-    public MessagingAnalysisResult analyze(Path backendRoot) {
+        public MessagingAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public MessagingAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<MessagingFinding> findings = new ArrayList<>();
         List<String> jmsListenerClasses = new ArrayList<>();
         List<String> rabbitListenerClasses = new ArrayList<>();
@@ -166,8 +171,10 @@ public class MessagingAnalyzer {
             ));
         }
 
-        return new MessagingAnalysisResult(
-            findings,
+                List<MessagingFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new MessagingAnalysisResult(
+            filteredFindings,
             jmsListenerClasses.size(),
             rabbitListenerClasses.size(),
             kafkaListenerClasses.size(),
@@ -214,6 +221,20 @@ public class MessagingAnalyzer {
         private final boolean hasAckModeConfig;
         private final boolean hasConcurrencyConfig;
         private final boolean hasRetryConfig;
+        private final String schemaVersion;
+
+                public MessagingAnalysisResult(List<MessagingFinding> findings,
+                                       int jmsListenerCount,
+                                       int rabbitListenerCount,
+                                       int kafkaListenerCount,
+                                       int listenersWithoutDlqCount,
+                                       int listenersWithoutErrorHandlerCount,
+                                       boolean hasDlqConfig,
+                                       boolean hasAckModeConfig,
+                                       boolean hasConcurrencyConfig,
+                                       boolean hasRetryConfig) {
+            this(findings, jmsListenerCount, rabbitListenerCount, kafkaListenerCount, listenersWithoutDlqCount, listenersWithoutErrorHandlerCount, hasDlqConfig, hasAckModeConfig, hasConcurrencyConfig, hasRetryConfig, "2.0");
+        }
 
         public MessagingAnalysisResult(List<MessagingFinding> findings,
                                        int jmsListenerCount,
@@ -224,7 +245,7 @@ public class MessagingAnalyzer {
                                        boolean hasDlqConfig,
                                        boolean hasAckModeConfig,
                                        boolean hasConcurrencyConfig,
-                                       boolean hasRetryConfig) {
+                                       boolean hasRetryConfig, String schemaVersion) {
             this.findings = findings;
             this.jmsListenerCount = jmsListenerCount;
             this.rabbitListenerCount = rabbitListenerCount;
@@ -235,6 +256,7 @@ public class MessagingAnalyzer {
             this.hasAckModeConfig = hasAckModeConfig;
             this.hasConcurrencyConfig = hasConcurrencyConfig;
             this.hasRetryConfig = hasRetryConfig;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<MessagingFinding> findings() { return findings; }
@@ -263,9 +285,12 @@ public class MessagingAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Messaging Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("JMS listeners: ").append(jmsListenerCount).append("\n");
             sb.append("RabbitMQ listeners: ").append(rabbitListenerCount).append("\n");
             sb.append("Kafka listeners: ").append(kafkaListenerCount).append("\n");

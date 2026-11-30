@@ -321,4 +321,66 @@ class ConfigLoaderTest {
         ConfigSchemaGenerator generator = new ConfigSchemaGenerator();
         assertNotNull(generator);
     }
+
+    @Test
+    void testPrecisionDefaultsWhenMissing(@TempDir Path tempDir) throws Exception {
+        String yaml = """
+            output:
+              format: "JSON"
+            """;
+        Path configFile = tempDir.resolve("no-precision.yaml");
+        Files.writeString(configFile, yaml);
+
+        DriftInspectorConfig config = ConfigLoader.load(configFile);
+        assertNotNull(config.precision);
+        assertEquals("INFO", config.precision.minSeverity);
+        assertEquals("LOW", config.precision.minConfidence);
+        assertTrue(config.precision.includeRuleIds.isEmpty());
+        assertTrue(config.precision.excludeRuleIds.isEmpty());
+    }
+
+    @Test
+    void testPrecisionConfigLoadedAndNormalized(@TempDir Path tempDir) throws Exception {
+        String yaml = """
+            precision:
+              minSeverity: "high"
+              minConfidence: "medium"
+              includeRuleIds:
+                - "R1"
+              excludeRuleIds:
+                - "R2"
+            """;
+        Path configFile = tempDir.resolve("precision.yaml");
+        Files.writeString(configFile, yaml);
+
+        DriftInspectorConfig config = ConfigLoader.load(configFile);
+        assertEquals("HIGH", config.precision.minSeverity);
+        assertEquals("MEDIUM", config.precision.minConfidence);
+        assertEquals(java.util.List.of("R1"), config.precision.includeRuleIds);
+        assertEquals(java.util.List.of("R2"), config.precision.excludeRuleIds);
+    }
+
+    @Test
+    void testInvalidPrecisionSeverityRejected(@TempDir Path tempDir) throws Exception {
+        String yaml = """
+            precision:
+              minSeverity: "SEVERE"
+            """;
+        Path configFile = tempDir.resolve("bad-precision-severity.yaml");
+        Files.writeString(configFile, yaml);
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> ConfigLoader.load(configFile));
+        assertTrue(ex.getMessage().contains("precision.minSeverity"));
+    }
+
+    @Test
+    void testInvalidPrecisionConfidenceRejected(@TempDir Path tempDir) throws Exception {
+        String yaml = """
+            precision:
+              minConfidence: "CERTAIN"
+            """;
+        Path configFile = tempDir.resolve("bad-precision-confidence.yaml");
+        Files.writeString(configFile, yaml);
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> ConfigLoader.load(configFile));
+        assertTrue(ex.getMessage().contains("precision.minConfidence"));
+    }
 }

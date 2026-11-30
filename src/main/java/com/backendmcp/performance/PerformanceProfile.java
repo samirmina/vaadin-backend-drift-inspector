@@ -1,6 +1,7 @@
 package com.backendmcp.performance;
 
-import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;import java.util.List;
 
 /**
  * Result of performance profiling for a backend project.
@@ -15,6 +16,9 @@ public record PerformanceProfile(
     int mediumIssues,
     int lowIssues
 ) {
+        @JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
+
     public boolean hasIssues() {
         return totalIssues > 0;
     }
@@ -22,6 +26,7 @@ public record PerformanceProfile(
     public String toSummary() {
         StringBuilder sb = new StringBuilder();
         sb.append("=== Performance Profile Report ===\n");
+            sb.append("Schema Version: ").append(schemaVersion()).append("\n");
         sb.append("Total Classes: ").append(totalClasses).append("\n");
         sb.append("Total Methods: ").append(totalMethods).append("\n");
         sb.append("Total Issues: ").append(totalIssues).append("\n");

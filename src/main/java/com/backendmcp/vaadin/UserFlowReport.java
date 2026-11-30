@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 public class UserFlowReport {
     private final List<UserFlowNode> nodes;
     private final List<UserFlowEdge> edges;
+    private final String schemaVersion = "2.0";
 
     public UserFlowReport(List<UserFlowNode> nodes, List<UserFlowEdge> edges) {
         this.nodes = nodes;
@@ -34,5 +35,11 @@ public class UserFlowReport {
             sb.append(String.format("    %s --> %s\n", from, to));
         }
         return sb.toString();
+    }
+    public String schemaVersion() { return schemaVersion; }
+    public String getSchemaVersion() { return schemaVersion; }
+
+    public String toSummary() {
+        return "User Flow Report (schema " + schemaVersion + "): " + nodes.size() + " nodes, " + edges.size() + " edges";
     }
 }

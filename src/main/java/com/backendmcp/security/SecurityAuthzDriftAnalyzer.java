@@ -24,6 +24,11 @@ public class SecurityAuthzDriftAnalyzer {
     }
 
     public List<SecurityAuthzDrift> analyze(BackendModel backendModel, VaadinModel vaadinModel) {
+        return analyze(backendModel, vaadinModel, null);
+    }
+
+    public List<SecurityAuthzDrift> analyze(BackendModel backendModel, VaadinModel vaadinModel,
+                                            com.backendmcp.config.DriftInspectorConfig config) {
         List<SecurityAuthzDrift> drifts = new ArrayList<>();
 
         drifts.addAll(checkVaadinViewsWithoutSpringSecurity(backendModel, vaadinModel));
@@ -34,7 +39,12 @@ public class SecurityAuthzDriftAnalyzer {
         drifts.addAll(checkPermitAllMismatch(backendModel, vaadinModel));
         drifts.addAll(checkSecuredVsRolesAllowedMismatch(backendModel, vaadinModel));
 
-        return drifts;
+        return com.backendmcp.model.FindingFilter.filter(
+                drifts,
+                SecurityAuthzDrift::severity,
+                SecurityAuthzDrift::confidence,
+                SecurityAuthzDrift::ruleId,
+                config);
     }
 
     private List<SecurityAuthzDrift> checkVaadinViewsWithoutSpringSecurity(BackendModel backendModel, VaadinModel vaadinModel) {
@@ -61,7 +71,10 @@ public class SecurityAuthzDriftAnalyzer {
                             "Add @PreAuthorize(\"hasRole('" + String.join("') or hasRole('", view.rolesAllowed()) + "')\") to the Spring controller endpoint",
                             null,
                             "RolesAllowed: " + String.join(", ", view.rolesAllowed()),
-                            Map.of("vaadinRoles", String.join(",", view.rolesAllowed()), "springPath", endpoint.path())
+                            Map.of("vaadinRoles", String.join(",", view.rolesAllowed()), "springPath", endpoint.path()),
+                            "HIGH",
+                            SecurityAuthzDrift.DriftType.PRE_AUTHORIZE_WITHOUT_VAADIN_COUNTERPART.name(),
+                            List.of("view=" + view.viewClass(), "route=" + view.routePath(), "spring=" + endpoint.path())
                         ));
                     }
                 }
@@ -92,7 +105,10 @@ public class SecurityAuthzDriftAnalyzer {
                     "Add @RolesAllowed, @AnonymousAllowed, or @PermitAll to the corresponding Vaadin view",
                     springSecDetails,
                     null,
-                    Map.of("springPath", endpoint.path(), "springSecurity", springSecDetails)
+                    Map.of("springPath", endpoint.path(), "springSecurity", springSecDetails),
+                    "MEDIUM",
+                    SecurityAuthzDrift.DriftType.MISSING_VAADIN_SECURITY.name(),
+                    List.of("spring=" + endpoint.controllerClass() + "." + endpoint.methodName(), "path=" + endpoint.path())
                 ));
             } else {
                 VaadinView view = matchingView.get();
@@ -106,7 +122,10 @@ public class SecurityAuthzDriftAnalyzer {
                         "Add appropriate Vaadin security annotations (@RolesAllowed, @AnonymousAllowed, @PermitAll)",
                         springSecDetails,
                         "None",
-                        Map.of("vaadinPath", view.routePath(), "springSecurity", springSecDetails)
+                        Map.of("vaadinPath", view.routePath(), "springSecurity", springSecDetails),
+                        "MEDIUM",
+                        SecurityAuthzDrift.DriftType.MISSING_VAADIN_SECURITY.name(),
+                        List.of("view=" + view.viewClass(), "route=" + view.routePath(), "spring=" + endpoint.path())
                     ));
                 }
             }
@@ -169,7 +188,10 @@ public class SecurityAuthzDriftAnalyzer {
                             "vaadinRoles", String.join(",", vaadinRoles),
                             "missingInVaadin", String.join(",", missingInVaadin),
                             "missingInSpring", String.join(",", missingInSpring)
-                        )
+                        ),
+                        "HIGH",
+                        SecurityAuthzDrift.DriftType.ROLE_MISMATCH.name(),
+                        List.of("view=" + view.viewClass(), "spring=" + endpoint.controllerClass() + "." + endpoint.methodName())
                     ));
                 }
             }
@@ -213,7 +235,10 @@ SpelExpression.SpelType.SECURITY_EXPRESSION,
                         "Ensure all bean references (@bean), type references (T(Type)), and parameter references (#param) are valid",
                         endpoint.preAuthorizeExpression(),
                         null,
-                        Map.of("unresolvable", unresolvable, "expression", endpoint.preAuthorizeExpression())
+                        Map.of("unresolvable", unresolvable, "expression", endpoint.preAuthorizeExpression()),
+                        "MEDIUM",
+                        SecurityAuthzDrift.DriftType.SPEL_UNRESOLVABLE.name(),
+                        List.of("spring=" + endpoint.controllerClass() + "." + endpoint.methodName(), "unresolvable=" + unresolvable)
                     ));
                 }
             }
@@ -235,7 +260,10 @@ SpelExpression.SpelType.SECURITY_EXPRESSION,
                         "Ensure all bean references (@bean), type references (T(Type)), and parameter references (#param) are valid",
                         endpoint.postAuthorizeExpression(),
                         null,
-                        Map.of("unresolvable", unresolvable, "expression", endpoint.postAuthorizeExpression())
+                        Map.of("unresolvable", unresolvable, "expression", endpoint.postAuthorizeExpression()),
+                        "MEDIUM",
+                        SecurityAuthzDrift.DriftType.SPEL_UNRESOLVABLE.name(),
+                        List.of("spring=" + endpoint.controllerClass() + "." + endpoint.methodName(), "unresolvable=" + unresolvable)
                     ));
                 }
             }
@@ -265,7 +293,10 @@ SpelExpression.SpelType.SECURITY_EXPRESSION,
                         "Remove @AnonymousAllowed from Vaadin view or remove security annotations from Spring endpoint",
                         springSecDetails,
                         "AnonymousAllowed",
-                        Map.of("vaadinPath", view.routePath(), "springSecurity", springSecDetails)
+                        Map.of("vaadinPath", view.routePath(), "springSecurity", springSecDetails),
+                        "HIGH",
+                        SecurityAuthzDrift.DriftType.ANONYMOUS_ALLOWED_MISMATCH.name(),
+                        List.of("view=" + view.viewClass(), "route=" + view.routePath(), "spring=" + endpoint.path())
                     ));
                 }
             }
@@ -295,7 +326,10 @@ SpelExpression.SpelType.SECURITY_EXPRESSION,
                         "Consider removing @PermitAll from Vaadin view or aligning Spring security",
                         springSecDetails,
                         "PermitAll",
-                        Map.of("vaadinPath", view.routePath(), "springSecurity", springSecDetails)
+                        Map.of("vaadinPath", view.routePath(), "springSecurity", springSecDetails),
+                        "MEDIUM",
+                        SecurityAuthzDrift.DriftType.PERMIT_ALL_MISMATCH.name(),
+                        List.of("view=" + view.viewClass(), "route=" + view.routePath(), "spring=" + endpoint.path())
                     ));
                 }
             }
@@ -329,7 +363,10 @@ SpelExpression.SpelType.SECURITY_EXPRESSION,
                             "Add missing roles to Vaadin @RolesAllowed annotation",
                             "Secured: " + String.join(", ", endpoint.securedRoles()),
                             "RolesAllowed: " + String.join(", ", view.rolesAllowed()),
-                            Map.of("securedRoles", String.join(",", endpoint.securedRoles()), "vaadinRoles", String.join(",", view.rolesAllowed()))
+                            Map.of("securedRoles", String.join(",", endpoint.securedRoles()), "vaadinRoles", String.join(",", view.rolesAllowed())),
+                            "HIGH",
+                            SecurityAuthzDrift.DriftType.SECURED_VS_ROLES_ALLOWED_MISMATCH.name(),
+                            List.of("view=" + view.viewClass(), "spring=" + endpoint.controllerClass() + "." + endpoint.methodName(), "missing=" + String.join(",", missing))
                         ));
                     }
                 }

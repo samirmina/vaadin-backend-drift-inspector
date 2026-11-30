@@ -29,6 +29,10 @@ public class SecurityIntentAnalyzer {
     }
 
     public SecurityIntentReport analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public SecurityIntentReport analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
         BackendModel model = backendAnalyzer.analyze(backendRoot);
 
         List<SecurityFinding> findings = new ArrayList<>();
@@ -46,7 +50,13 @@ public class SecurityIntentAnalyzer {
             findings.addAll(runSemgrepChecks(backendRoot));
         }
 
-        return new SecurityIntentReport(findings);
+        List<SecurityFinding> filtered = com.backendmcp.model.FindingFilter.filter(
+                findings,
+                f -> f.getSeverity() == null ? null : f.getSeverity().name(),
+                SecurityFinding::getConfidence,
+                SecurityFinding::getRuleId,
+                config);
+        return new SecurityIntentReport(filtered);
     }
 
     private List<SecurityFinding> checkMissingAuthorizationAnnotations(BackendModel model) {

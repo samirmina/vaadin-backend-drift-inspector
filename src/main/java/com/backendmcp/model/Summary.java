@@ -53,6 +53,9 @@ public class Summary {
     public int getTotalVaadinComponents() { return totalVaadinComponents; }
     public String getScanTimestamp() { return scanTimestamp; }
 
+    @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion")
+    public String schemaVersion() { return "2.0"; }
+
     @Override
     public String toString() {
         return "Summary[" +

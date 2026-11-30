@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 public record PlatformAnalysisResult(
     boolean success,
     String errorMessage,
@@ -12,6 +14,9 @@ public record PlatformAnalysisResult(
     Duration duration,
     Optional<Path> reportPath
 ) {
+    @JsonProperty("schemaVersion")
+    public String schemaVersion() { return "2.0"; }
+
     public static PlatformAnalysisResult success(Map<String, Object> results, Duration duration) {
         return new PlatformAnalysisResult(true, null, results, duration, Optional.empty());
     }
@@ -31,5 +36,11 @@ public record PlatformAnalysisResult(
 
     public boolean hasResult(String key) {
         return results.containsKey(key);
+    }
+
+    public String toSummary() {
+        return "Platform Analysis (schema " + schemaVersion() + "): " + (success ? "SUCCESS" : "FAILURE") +
+                ", results=" + (results == null ? 0 : results.size()) +
+                (errorMessage != null && !errorMessage.isBlank() ? ", error=" + errorMessage : "");
     }
 }

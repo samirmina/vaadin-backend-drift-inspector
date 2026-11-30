@@ -40,6 +40,7 @@ public class PlatformAnalyzer {
     private final Optional<Path> openApiSpec;
     private final Duration timeout;
     private final Map<String, Object> analysisCache;
+    private final DriftInspectorConfig config;
 
     private PlatformAnalyzer(Builder builder) {
         this.backendProject = builder.backendProject;
@@ -47,6 +48,7 @@ public class PlatformAnalyzer {
         this.openApiSpec = builder.openApiSpec;
         this.timeout = builder.timeout;
         this.analysisCache = new ConcurrentHashMap<>();
+        this.config = builder.config == null ? new DriftInspectorConfig() : builder.config;
     }
 
     public static Builder forBackend(Path backendRoot) {
@@ -115,19 +117,19 @@ public class PlatformAnalyzer {
 
         // Security analysis
         SecurityIntentAnalyzer securityAnalyzer = new SecurityIntentAnalyzer(backendRoot);
-        SecurityIntentReport securityReport = securityAnalyzer.analyze(backendRoot);
+        SecurityIntentReport securityReport = securityAnalyzer.analyze(backendRoot, config);
         results.put("securityAnalysis", securityReport);
 
         // Dataflow analysis
         if (vaadinRoot != null) {
-            DataFlowAnalyzer dataflowAnalyzer = new DataFlowAnalyzer(backendRoot, vaadinRoot);
+            DataFlowAnalyzer dataflowAnalyzer = new DataFlowAnalyzer(backendRoot, vaadinRoot, config);
             DataFlowReport dataflowReport = dataflowAnalyzer.analyze(backendRoot, vaadinRoot);
             results.put("dataflowAnalysis", dataflowReport);
         }
 
         // Drift analysis
         if (vaadinRoot != null) {
-            DriftDetector driftDetector = new DriftDetector(new DriftInspectorConfig());
+            DriftDetector driftDetector = new DriftDetector(config);
             DriftReport driftReport = driftDetector.detect(backendRoot, vaadinRoot);
             analysisCache.put("driftReport", driftReport);
             results.put("driftAnalysis", driftReport);
@@ -144,7 +146,7 @@ public class PlatformAnalyzer {
             vaadinProject.ifPresent(vp -> {
                 VaadinAnalyzer va = new VaadinAnalyzer();
                 VaadinModel vm = va.analyze(vp.root());
-                List<OpenApiDrift> openApiDrifts = openApiDriftAnalyzer.analyze(backendModel, openApiSpecModel, vm);
+                List<OpenApiDrift> openApiDrifts = openApiDriftAnalyzer.analyze(backendModel, openApiSpecModel, vm, config);
                 results.put("openApiDriftAnalysis", openApiDrifts);
             });
         });
@@ -195,6 +197,7 @@ public class PlatformAnalyzer {
         private Optional<TargetProject> vaadinProject = Optional.empty();
         private Optional<Path> openApiSpec = Optional.empty();
         private Duration timeout = Duration.ofMinutes(10);
+        private DriftInspectorConfig config = new DriftInspectorConfig();
 
         public Builder backendRoot(Path root) {
             TargetProject.discover(root).ifPresent(this::backendProject);
@@ -213,6 +216,11 @@ public class PlatformAnalyzer {
 
         public Builder timeout(Duration timeout) {
             this.timeout = timeout;
+            return this;
+        }
+
+        public Builder config(DriftInspectorConfig config) {
+            this.config = config == null ? new DriftInspectorConfig() : config;
             return this;
         }
 

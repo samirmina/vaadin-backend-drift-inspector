@@ -41,7 +41,12 @@ public class CachingAnalyzer {
     private static final Pattern METHOD_WITH_SIDE_EFFECTS_PATTERN =
         Pattern.compile("(save|delete|remove|update|create|insert|post|put)");
 
-    public CachingAnalysisResult analyze(Path backendRoot) {
+        public CachingAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public CachingAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<CachingFinding> findings = new ArrayList<>();
         List<String> configClasses = new ArrayList<>();
         List<String> cachingEnabledClasses = new ArrayList<>();
@@ -169,8 +174,10 @@ public class CachingAnalyzer {
             ));
         }
 
-        return new CachingAnalysisResult(
-            findings,
+                List<CachingFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new CachingAnalysisResult(
+            filteredFindings,
             configClasses.size(),
             cachingEnabledClasses.size(),
             cacheableMethods.size(),
@@ -247,6 +254,18 @@ public class CachingAnalyzer {
         private final int cachePutMethodCount;
         private final boolean hasEnableCaching;
         private final boolean hasCacheConfig;
+        private final String schemaVersion;
+
+                public CachingAnalysisResult(List<CachingFinding> findings,
+                                     int configClassCount,
+                                     int cachingEnabledClassCount,
+                                     int cacheableMethodCount,
+                                     int cacheEvictMethodCount,
+                                     int cachePutMethodCount,
+                                     boolean hasEnableCaching,
+                                     boolean hasCacheConfig) {
+            this(findings, configClassCount, cachingEnabledClassCount, cacheableMethodCount, cacheEvictMethodCount, cachePutMethodCount, hasEnableCaching, hasCacheConfig, "2.0");
+        }
 
         public CachingAnalysisResult(List<CachingFinding> findings,
                                      int configClassCount,
@@ -255,7 +274,7 @@ public class CachingAnalyzer {
                                      int cacheEvictMethodCount,
                                      int cachePutMethodCount,
                                      boolean hasEnableCaching,
-                                     boolean hasCacheConfig) {
+                                     boolean hasCacheConfig, String schemaVersion) {
             this.findings = findings;
             this.configClassCount = configClassCount;
             this.cachingEnabledClassCount = cachingEnabledClassCount;
@@ -264,6 +283,7 @@ public class CachingAnalyzer {
             this.cachePutMethodCount = cachePutMethodCount;
             this.hasEnableCaching = hasEnableCaching;
             this.hasCacheConfig = hasCacheConfig;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<CachingFinding> findings() { return findings; }
@@ -290,9 +310,12 @@ public class CachingAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Caching Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Config classes: ").append(configClassCount).append("\n");
             sb.append("Classes with @EnableCaching: ").append(cachingEnabledClassCount).append("\n");
             sb.append("@Cacheable methods: ").append(cacheableMethodCount).append("\n");

@@ -8,11 +8,23 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 public record CrossTierVerificationReport(
+    String schemaVersion,
     List<EndpointViewMapping> mappings,
     List<VerificationIssue> issues,
     BackendModel backendModel,
     VaadinModel vaadinModel
 ) {
+    public static final String SCHEMA_V2 = "2.0";
+
+    public CrossTierVerificationReport {
+        if (schemaVersion == null || schemaVersion.isBlank()) schemaVersion = SCHEMA_V2;
+    }
+
+    public CrossTierVerificationReport(List<EndpointViewMapping> mappings, List<VerificationIssue> issues,
+                                       BackendModel backendModel, VaadinModel vaadinModel) {
+        this(SCHEMA_V2, mappings, issues, backendModel, vaadinModel);
+    }
+
     public int totalMappings() { return mappings.size(); }
     public int matchedCount() { return (int) mappings.stream().filter(EndpointViewMapping::isMatched).count(); }
     public int missingViewCount() { return (int) mappings.stream().filter(m -> m.status() == MappingStatus.MISSING_VIEW).count(); }
@@ -45,6 +57,7 @@ public record CrossTierVerificationReport(
     public String toSummary() {
         StringBuilder sb = new StringBuilder();
         sb.append("=== Cross-Tier Verification Report ===\n");
+        sb.append("Schema Version: ").append(schemaVersion()).append("\n");
         sb.append("Backend endpoints: ").append(backendModel.endpoints().size()).append("\n");
         sb.append("Vaadin views: ").append(vaadinModel.views().size()).append("\n");
         sb.append("Navigation items: ").append(vaadinModel.navigation().size()).append("\n\n");

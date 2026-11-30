@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-test:
+  unit-test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -27,11 +27,11 @@ jobs:
         run: mvn -B -ntp -DskipTests compile
       - name: Unit/slice tests
         run: mvn -B -ntp test
-      - name: Package (no tests)
-        run: mvn -B -ntp -DskipTests package
-      - name: Generate JaCoCo report
+      - name: JaCoCo report
         if: always()
         run: mvn -B -ntp jacoco:report || true
+      - name: JaCoCo coverage check
+        run: mvn -B -ntp org.jacoco:jacoco-maven-plugin:0.8.15:check@verify-coverage
       - name: Upload surefire reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -45,6 +45,52 @@ jobs:
         with:
           name: jacoco-report
           path: target/site/jacoco
+          if-no-files-found: warn
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Package jar
+        run: mvn -B -ntp -DskipTests package
+      - name: MCP contract smoke
+        run: mvn -B -ntp -Dtest='McpContractSmokeTest,DocDriftGuardTest,SchemaV2ReportContractsTest,DriftReportGoldenFixtureTest,DataFlowReportGoldenFixtureTest,CrossTierReportGoldenFixtureTest,SecurityAndOpenApiGoldenFixtureTest,McpReportContractsSmokeTest,McpReportGoldenFixturesTest' test
+      - name: MCP stdio black-box smoke
+        run: mvn -B -ntp -Dtest='McpStdioBlackBoxTest' test
+      - name: Upload smoke reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-reports
+          path: |
+            target/surefire-reports
+            target/vaadin-backend-drift-inspector-*.jar
+          if-no-files-found: warn
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Integration tests (Failsafe)
+        run: mvn -B -ntp -Dsurefire.skipTests=true -DskipITs=false failsafe:integration-test failsafe:verify
+      - name: Upload failsafe reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failsafe-reports
+          path: target/failsafe-reports
           if-no-files-found: warn
 
   security-scan:

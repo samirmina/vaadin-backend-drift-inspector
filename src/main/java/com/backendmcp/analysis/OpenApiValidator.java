@@ -408,11 +408,17 @@ public class OpenApiValidator {
         private final List<ValidationIssue> issues;
         private final boolean hasErrors;
         private final boolean hasWarnings;
+        private final String schemaVersion;
 
-        public ValidationResult(List<ValidationIssue> issues, boolean hasErrors, boolean hasWarnings) {
+                public ValidationResult(List<ValidationIssue> issues, boolean hasErrors, boolean hasWarnings) {
+            this(issues, hasErrors, hasWarnings, "2.0");
+        }
+
+        public ValidationResult(List<ValidationIssue> issues, boolean hasErrors, boolean hasWarnings, String schemaVersion) {
             this.issues = issues;
             this.hasErrors = hasErrors;
             this.hasWarnings = hasWarnings;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<ValidationIssue> issues() { return issues; }
@@ -421,9 +427,12 @@ public class OpenApiValidator {
         public int errorCount() { return (int) issues.stream().filter(i -> i.severity() == ValidationIssue.Severity.ERROR).count(); }
         public int warningCount() { return (int) issues.stream().filter(i -> i.severity() == ValidationIssue.Severity.WARNING).count(); }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== OpenAPI Validation Result ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Errors: ").append(errorCount()).append("\n");
             sb.append("Warnings: ").append(warningCount()).append("\n\n");
             

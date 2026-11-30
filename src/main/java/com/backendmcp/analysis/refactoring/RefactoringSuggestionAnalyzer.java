@@ -41,7 +41,12 @@ public class RefactoringSuggestionAnalyzer {
     private static final Pattern BRACE_NESTING_PATTERN =
         Pattern.compile("[{}]");
 
-    public RefactoringSuggestionAnalysisResult analyze(Path backendRoot) {
+        public RefactoringSuggestionAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public RefactoringSuggestionAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<RefactoringSuggestion> suggestions = new ArrayList<>();
         AtomicInteger longMethodCount = new AtomicInteger(0);
         AtomicInteger largeClassCount = new AtomicInteger(0);
@@ -162,14 +167,16 @@ public class RefactoringSuggestionAnalyzer {
             throw new RuntimeException("Failed to walk backend directory: " + backendRoot, e);
         }
 
+        java.util.List<RefactoringSuggestion> filteredSuggestions = com.backendmcp.model.FindingFilter.filter(
+                suggestions, f -> f.severity(), f -> null, f -> f.ruleId(), config);
         return new RefactoringSuggestionAnalysisResult(
-            suggestions,
-            longMethodCount.get(),
-            largeClassCount.get(),
-            longParameterCount.get(),
-            deepNestingCount.get(),
-            magicNumberCount.get(),
-            godClassCount.get()
+            filteredSuggestions,
+            (int) filteredSuggestions.stream().filter(s -> "LONG_METHOD".equals(s.ruleId())).count(),
+            (int) filteredSuggestions.stream().filter(s -> "LARGE_CLASS".equals(s.ruleId())).count(),
+            (int) filteredSuggestions.stream().filter(s -> "LONG_PARAMETER_LIST".equals(s.ruleId())).count(),
+            (int) filteredSuggestions.stream().filter(s -> "DEEP_NESTING".equals(s.ruleId())).count(),
+            (int) filteredSuggestions.stream().filter(s -> "MAGIC_NUMBER".equals(s.ruleId())).count(),
+            (int) filteredSuggestions.stream().filter(s -> "GOD_CLASS".equals(s.ruleId())).count()
         );
     }
 
@@ -257,6 +264,17 @@ public class RefactoringSuggestionAnalyzer {
         private final int deepNestingCount;
         private final int magicNumberCount;
         private final int godClassCount;
+        private final String schemaVersion;
+
+                public RefactoringSuggestionAnalysisResult(List<RefactoringSuggestion> suggestions,
+                                                   int longMethodCount,
+                                                   int largeClassCount,
+                                                   int longParameterCount,
+                                                   int deepNestingCount,
+                                                   int magicNumberCount,
+                                                   int godClassCount) {
+            this(suggestions, longMethodCount, largeClassCount, longParameterCount, deepNestingCount, magicNumberCount, godClassCount, "2.0");
+        }
 
         public RefactoringSuggestionAnalysisResult(List<RefactoringSuggestion> suggestions,
                                                    int longMethodCount,
@@ -264,7 +282,7 @@ public class RefactoringSuggestionAnalyzer {
                                                    int longParameterCount,
                                                    int deepNestingCount,
                                                    int magicNumberCount,
-                                                   int godClassCount) {
+                                                   int godClassCount, String schemaVersion) {
             this.suggestions = suggestions;
             this.longMethodCount = longMethodCount;
             this.largeClassCount = largeClassCount;
@@ -272,6 +290,7 @@ public class RefactoringSuggestionAnalyzer {
             this.deepNestingCount = deepNestingCount;
             this.magicNumberCount = magicNumberCount;
             this.godClassCount = godClassCount;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<RefactoringSuggestion> suggestions() { return suggestions; }
@@ -292,9 +311,12 @@ public class RefactoringSuggestionAnalyzer {
         public int magicNumberCount() { return magicNumberCount; }
         public int godClassCount() { return godClassCount; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Refactoring Suggestions Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Total suggestions: ").append(totalSuggestions()).append("\n");
             sb.append("  High priority: ").append(highPriorityCount()).append("\n");
             sb.append("  Medium priority: ").append(mediumPriorityCount()).append("\n");

@@ -39,7 +39,12 @@ public class CircuitBreakerAnalyzer {
     private static final Pattern SPRING_CLOUD_CIRCUIT_BREAKER =
         Pattern.compile("spring-cloud-starter-circuitbreaker");
 
-    public CircuitBreakerAnalysisResult analyze(Path backendRoot) {
+        public CircuitBreakerAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public CircuitBreakerAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<CircuitBreakerFinding> findings = new ArrayList<>();
         AtomicInteger circuitBreakersFound = new AtomicInteger(0);
         AtomicInteger missingFallback = new AtomicInteger(0);
@@ -140,8 +145,10 @@ public class CircuitBreakerAnalyzer {
             throw new RuntimeException("Failed to walk backend directory: " + backendRoot, e);
         }
 
-        return new CircuitBreakerAnalysisResult(
-            findings,
+                List<CircuitBreakerFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new CircuitBreakerAnalysisResult(
+            filteredFindings,
             circuitBreakersFound.get(),
             missingFallback.get(),
             defaultConfig.get(),
@@ -183,19 +190,30 @@ public class CircuitBreakerAnalyzer {
         private final int defaultConfig;
         private final int externalCallsWithoutCB;
         private final boolean resilience4jPresent;
+        private final String schemaVersion;
+
+                public CircuitBreakerAnalysisResult(List<CircuitBreakerFinding> findings,
+                                            int circuitBreakersFound,
+                                            int missingFallback,
+                                            int defaultConfig,
+                                            int externalCallsWithoutCB,
+                                            boolean resilience4jPresent) {
+            this(findings, circuitBreakersFound, missingFallback, defaultConfig, externalCallsWithoutCB, resilience4jPresent, "2.0");
+        }
 
         public CircuitBreakerAnalysisResult(List<CircuitBreakerFinding> findings,
                                             int circuitBreakersFound,
                                             int missingFallback,
                                             int defaultConfig,
                                             int externalCallsWithoutCB,
-                                            boolean resilience4jPresent) {
+                                            boolean resilience4jPresent, String schemaVersion) {
             this.findings = findings;
             this.circuitBreakersFound = circuitBreakersFound;
             this.missingFallback = missingFallback;
             this.defaultConfig = defaultConfig;
             this.externalCallsWithoutCB = externalCallsWithoutCB;
             this.resilience4jPresent = resilience4jPresent;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<CircuitBreakerFinding> findings() { return findings; }
@@ -216,9 +234,12 @@ public class CircuitBreakerAnalyzer {
         public boolean resilience4jPresent() { return resilience4jPresent; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Circuit Breaker Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Resilience4j present: ").append(resilience4jPresent).append("\n");
             sb.append("Circuit breakers found: ").append(circuitBreakersFound).append("\n");
             sb.append("Missing fallback methods: ").append(missingFallback).append("\n");

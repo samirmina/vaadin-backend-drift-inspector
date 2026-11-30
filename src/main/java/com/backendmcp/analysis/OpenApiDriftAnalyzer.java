@@ -15,6 +15,11 @@ public class OpenApiDriftAnalyzer {
     private static final Pattern PATH_VARIABLE_PATTERN = Pattern.compile("\\{([^}]+)\\}");
 
     public List<OpenApiDrift> analyze(BackendModel backendModel, OpenApiSpec openApiSpec, VaadinModel vaadinModel) {
+        return analyze(backendModel, openApiSpec, vaadinModel, null);
+    }
+
+    public List<OpenApiDrift> analyze(BackendModel backendModel, OpenApiSpec openApiSpec, VaadinModel vaadinModel,
+                                      com.backendmcp.config.DriftInspectorConfig config) {
         List<OpenApiDrift> drifts = new ArrayList<>();
 
         // Build lookup maps
@@ -37,7 +42,12 @@ public class OpenApiDriftAnalyzer {
         // Check path variable consistency
         checkPathVariableConsistency(controllerByPath, openApiByPath, drifts);
 
-        return drifts;
+        return com.backendmcp.model.FindingFilter.filter(
+                drifts,
+                d -> d.severity().name(),
+                OpenApiDrift::confidence,
+                OpenApiDrift::ruleId,
+                config);
     }
 
     private Map<String, ControllerEndpoint> buildControllerPathMap(BackendModel backendModel) {

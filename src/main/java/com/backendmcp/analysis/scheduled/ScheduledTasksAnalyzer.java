@@ -40,7 +40,12 @@ public class ScheduledTasksAnalyzer {
     private static final Pattern ERROR_HANDLER_PATTERN =
         Pattern.compile("try|catch|ErrorHandler|exception");
 
-    public ScheduledTasksAnalysisResult analyze(Path backendRoot) {
+        public ScheduledTasksAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public ScheduledTasksAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<ScheduledTaskFinding> findings = new ArrayList<>();
         List<String> scheduledClasses = new ArrayList<>();
         List<String> tasksWithoutErrorHandling = new ArrayList<>();
@@ -129,8 +134,10 @@ public class ScheduledTasksAnalyzer {
             ));
         }
 
-        return new ScheduledTasksAnalysisResult(
-            findings,
+                List<ScheduledTaskFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new ScheduledTasksAnalysisResult(
+            filteredFindings,
             scheduledClasses.size(),
             tasksWithoutErrorHandling.size(),
             tasksWithoutAsync.size(),
@@ -167,17 +174,27 @@ public class ScheduledTasksAnalyzer {
         private final int tasksWithoutErrorHandlingCount;
         private final int tasksWithoutAsyncCount;
         private final boolean hasEnableScheduling;
+        private final String schemaVersion;
+
+                public ScheduledTasksAnalysisResult(List<ScheduledTaskFinding> findings,
+                                            int scheduledClassCount,
+                                            int tasksWithoutErrorHandlingCount,
+                                            int tasksWithoutAsyncCount,
+                                            boolean hasEnableScheduling) {
+            this(findings, scheduledClassCount, tasksWithoutErrorHandlingCount, tasksWithoutAsyncCount, hasEnableScheduling, "2.0");
+        }
 
         public ScheduledTasksAnalysisResult(List<ScheduledTaskFinding> findings,
                                             int scheduledClassCount,
                                             int tasksWithoutErrorHandlingCount,
                                             int tasksWithoutAsyncCount,
-                                            boolean hasEnableScheduling) {
+                                            boolean hasEnableScheduling, String schemaVersion) {
             this.findings = findings;
             this.scheduledClassCount = scheduledClassCount;
             this.tasksWithoutErrorHandlingCount = tasksWithoutErrorHandlingCount;
             this.tasksWithoutAsyncCount = tasksWithoutAsyncCount;
             this.hasEnableScheduling = hasEnableScheduling;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<ScheduledTaskFinding> findings() { return findings; }
@@ -201,9 +218,12 @@ public class ScheduledTasksAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Scheduled Tasks Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Classes with @Scheduled: ").append(scheduledClassCount).append("\n");
             sb.append("Tasks without error handling: ").append(tasksWithoutErrorHandlingCount).append("\n");
             sb.append("Tasks without @Async: ").append(tasksWithoutAsyncCount).append("\n");

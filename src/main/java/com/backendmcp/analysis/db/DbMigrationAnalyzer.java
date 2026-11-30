@@ -36,7 +36,12 @@ public class DbMigrationAnalyzer {
     private static final Pattern MIGRATION_LOCATION_PATTERN =
         Pattern.compile("classpath:(db/migration|db\\\\migration|migration|liquibase|flyway)");
 
-    public DbMigrationAnalysisResult analyze(Path backendRoot) {
+        public DbMigrationAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public DbMigrationAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<MigrationFinding> findings = new ArrayList<>();
         List<String> flywayScripts = new ArrayList<>();
         List<String> liquibaseChangelogs = new ArrayList<>();
@@ -148,8 +153,10 @@ public class DbMigrationAnalyzer {
             ));
         }
 
-        return new DbMigrationAnalysisResult(
-            findings,
+                List<MigrationFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new DbMigrationAnalysisResult(
+            filteredFindings,
             flywayScripts.size(),
             liquibaseChangelogs.size(),
             flywayVersions.size(),
@@ -189,6 +196,17 @@ public class DbMigrationAnalyzer {
         private final int uniqueVersionCount;
         private final boolean hasBaseline;        private final boolean hasFlywayConfig;
         private final boolean hasLiquibaseConfig;
+        private final String schemaVersion;
+
+                public DbMigrationAnalysisResult(List<MigrationFinding> findings,
+                                         int flywayScriptCount,
+                                         int liquibaseChangelogCount,
+                                         int uniqueVersionCount,
+                                         boolean hasBaseline,
+                                         boolean hasFlywayConfig,
+                                         boolean hasLiquibaseConfig) {
+            this(findings, flywayScriptCount, liquibaseChangelogCount, uniqueVersionCount, hasBaseline, hasFlywayConfig, hasLiquibaseConfig, "2.0");
+        }
 
         public DbMigrationAnalysisResult(List<MigrationFinding> findings,
                                          int flywayScriptCount,
@@ -196,7 +214,7 @@ public class DbMigrationAnalyzer {
                                          int uniqueVersionCount,
                                          boolean hasBaseline,
                                          boolean hasFlywayConfig,
-                                         boolean hasLiquibaseConfig) {
+                                         boolean hasLiquibaseConfig, String schemaVersion) {
             this.findings = findings;
             this.flywayScriptCount = flywayScriptCount;
             this.liquibaseChangelogCount = liquibaseChangelogCount;
@@ -204,6 +222,7 @@ public class DbMigrationAnalyzer {
             this.hasBaseline = hasBaseline;
             this.hasFlywayConfig = hasFlywayConfig;
             this.hasLiquibaseConfig = hasLiquibaseConfig;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<MigrationFinding> findings() { return findings; }
@@ -229,9 +248,12 @@ public class DbMigrationAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Database Migration Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Flyway scripts: ").append(flywayScriptCount).append("\n");
             sb.append("Liquibase changelogs: ").append(liquibaseChangelogCount).append("\n");
             sb.append("Unique migration versions: ").append(uniqueVersionCount).append("\n");

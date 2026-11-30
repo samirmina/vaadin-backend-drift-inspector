@@ -41,7 +41,12 @@ public class I18nAnalyzer {
     private static final Pattern MESSAGES_PROPERTIES_PATTERN =
         Pattern.compile("messages(_[a-z]{2}(_[A-Z]{2})?)?\\.properties");
 
-    public I18nAnalysisResult analyze(Path backendRoot) {
+        public I18nAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public I18nAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<I18nFinding> findings = new ArrayList<>();
         List<String> classesWithMessageSource = new ArrayList<>();
         List<String> classesUsingGetMessage = new ArrayList<>();
@@ -165,8 +170,10 @@ public class I18nAnalyzer {
             ));
         }
 
-        return new I18nAnalysisResult(
-            findings,
+                List<I18nFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new I18nAnalysisResult(
+            filteredFindings,
             classesWithMessageSource.size(),
             classesUsingGetMessage.size(),
             hardcodedStringFiles.size(),
@@ -209,6 +216,18 @@ public class I18nAnalyzer {
         private final boolean hasMessageSourceBean;
         private final boolean hasMessageConfig;
         private final boolean hasDefaultMessages;
+        private final String schemaVersion;
+
+                public I18nAnalysisResult(List<I18nFinding> findings,
+                                  int classesWithMessageSourceCount,
+                                  int classesUsingGetMessageCount,
+                                  int hardcodedStringFileCount,
+                                  int propertiesFileCount,
+                                  boolean hasMessageSourceBean,
+                                  boolean hasMessageConfig,
+                                  boolean hasDefaultMessages) {
+            this(findings, classesWithMessageSourceCount, classesUsingGetMessageCount, hardcodedStringFileCount, propertiesFileCount, hasMessageSourceBean, hasMessageConfig, hasDefaultMessages, "2.0");
+        }
 
         public I18nAnalysisResult(List<I18nFinding> findings,
                                   int classesWithMessageSourceCount,
@@ -217,7 +236,7 @@ public class I18nAnalyzer {
                                   int propertiesFileCount,
                                   boolean hasMessageSourceBean,
                                   boolean hasMessageConfig,
-                                  boolean hasDefaultMessages) {
+                                  boolean hasDefaultMessages, String schemaVersion) {
             this.findings = findings;
             this.classesWithMessageSourceCount = classesWithMessageSourceCount;
             this.classesUsingGetMessageCount = classesUsingGetMessageCount;
@@ -226,6 +245,7 @@ public class I18nAnalyzer {
             this.hasMessageSourceBean = hasMessageSourceBean;
             this.hasMessageConfig = hasMessageConfig;
             this.hasDefaultMessages = hasDefaultMessages;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<I18nFinding> findings() { return findings; }
@@ -252,9 +272,12 @@ public class I18nAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Internationalization (i18n) Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Classes referencing MessageSource: ").append(classesWithMessageSourceCount).append("\n");
             sb.append("Classes calling getMessage: ").append(classesUsingGetMessageCount).append("\n");
             sb.append("Files with hardcoded strings: ").append(hardcodedStringFileCount).append("\n");

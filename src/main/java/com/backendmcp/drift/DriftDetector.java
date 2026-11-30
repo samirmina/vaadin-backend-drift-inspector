@@ -45,14 +45,19 @@ public class DriftDetector {
         
         // Security AuthZ Drift Analysis
         SecurityAuthzDriftAnalyzer authzAnalyzer = new SecurityAuthzDriftAnalyzer();
-        List<SecurityAuthzDrift> securityDrifts = authzAnalyzer.analyze(backendModel, vaadinModel);
-        SecurityAuthzDriftReport securityReport = new SecurityAuthzDriftReport(securityDrifts);
+        List<SecurityAuthzDrift> securityDrifts = authzAnalyzer.analyze(backendModel, vaadinModel, config);
         
         // OpenAPI Drift Analysis
         OpenApiAnalyzer openApiAnalyzer = new OpenApiAnalyzer();
         OpenApiSpec openApiSpec = openApiAnalyzer.analyze(backendRoot, vaadinRoot);
         OpenApiDriftAnalyzer openApiDriftAnalyzer = new OpenApiDriftAnalyzer();
-        List<OpenApiDrift> openApiDrifts = openApiDriftAnalyzer.analyze(backendModel, openApiSpec, vaadinModel);
+        List<OpenApiDrift> openApiDrifts = openApiDriftAnalyzer.analyze(backendModel, openApiSpec, vaadinModel, config);
+
+        orphanedBindings = FindingFilter.filter(orphanedBindings, OrphanedBinding::getSeverity, OrphanedBinding::getConfidence, OrphanedBinding::getRuleId, config);
+        missingUiFeatures = FindingFilter.filter(missingUiFeatures, MissingUiFeature::getSeverity, MissingUiFeature::getConfidence, MissingUiFeature::getRuleId, config);
+        structuralIssues = FindingFilter.filter(structuralIssues, StructuralIssue::getSeverity, StructuralIssue::getConfidence, StructuralIssue::getRuleId, config);
+
+        SecurityAuthzDriftReport securityReport = new SecurityAuthzDriftReport(securityDrifts);
         OpenApiDriftReport openApiDriftReport = OpenApiDriftReport.fromDrifts(openApiDrifts);
 
         Summary summary = new Summary(
@@ -110,11 +115,18 @@ public class DriftDetector {
                 for (BinderBinding binding : binder.bindings()) {
                     String fieldName = binding.fieldName();
                     if (!fieldName.isEmpty() && !backendFields.contains(fieldName)) {
+                        String sev = config.severity != null && config.severity.ORPHANED_BINDING != null
+                                ? config.severity.ORPHANED_BINDING : "WARNING";
                         orphaned.add(new OrphanedBinding(
                             binder.viewClass() + "." + binder.binderFieldName(),
                             "BINDER",
                             fieldName,
-                            "WARNING"
+                            sev,
+                            "HIGH",
+                            "ORPHANED_BINDING",
+                            List.of("view=" + binder.viewClass(), "binder=" + binder.binderFieldName(),
+                                    "beanType=" + beanType, "missingField=" + fieldName),
+                            Map.of("viewClass", binder.viewClass(), "beanType", beanType)
                         ));
                     }
                 }
@@ -159,11 +171,19 @@ public class DriftDetector {
                 .anyMatch(v -> matchesView(endpoint, v, hasPathVariable, normalizedPath));
             
             if (!hasView) {
+                String sev = config.severity != null && config.severity.CONTROLLER_ENDPOINT != null
+                        ? config.severity.CONTROLLER_ENDPOINT : "HIGH";
                 missing.add(new MissingUiFeature(
                     endpoint.controllerClass(),
                     endpoint.methodName(),
                     endpoint.httpMethod() + " " + endpoint.path(),
-                    endpoint.returnType()
+                    endpoint.returnType(),
+                    sev,
+                    "MEDIUM",
+                    "MISSING_UI_FEATURE",
+                    List.of("controller=" + endpoint.controllerClass(), "method=" + endpoint.methodName(),
+                            "endpoint=" + endpoint.httpMethod() + " " + endpoint.path()),
+                    Map.of("controllerClass", endpoint.controllerClass(), "httpMethod", endpoint.httpMethod())
                 ));
             }
         }
@@ -199,7 +219,12 @@ public class DriftDetector {
                 issues.add(new StructuralIssue(
                     StructuralIssueType.EMPTY_GRID,
                     grid.viewClass(),
-                    "Grid " + grid.gridFieldName() + " has no columns defined"
+                    "Grid " + grid.gridFieldName() + " has no columns defined",
+                    "MEDIUM",
+                    "HIGH",
+                    StructuralIssueType.EMPTY_GRID.name(),
+                    List.of("view=" + grid.viewClass(), "grid=" + grid.gridFieldName()),
+                    Map.of("viewClass", grid.viewClass(), "gridField", grid.gridFieldName())
                 ));
             }
         }

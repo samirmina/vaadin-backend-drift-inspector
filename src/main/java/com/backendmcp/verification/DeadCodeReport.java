@@ -1,6 +1,7 @@
 package com.backendmcp.verification;
 
-import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;import java.util.List;
 import java.util.Locale;
 
 public record DeadCodeReport(
@@ -38,6 +39,9 @@ public record DeadCodeReport(
         this.error = error;
     }
 
+    @JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
+
     public boolean hasError() { return error != null; }
 
     /**
@@ -67,6 +71,7 @@ public record DeadCodeReport(
         }
         
         sb.append("=== Dead Code Detection Report ===\n");
+        sb.append("Schema Version: ").append(schemaVersion()).append("\n");
         sb.append("Project: ").append(totalClasses).append(" classes, ").append(totalMethods).append(" methods, ").append(totalLines).append(" lines\n\n");
         
         sb.append("Coverage Summary:\n");

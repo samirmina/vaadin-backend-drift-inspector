@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "2.0",
+  "orphanedVaadinBindings": [],
+  "missingUiForBackendFeatures": [],
+  "structuralIssues": [],
+  "securityAuthzDrifts": [],
+  "securityAuthzDriftReport": {
+    "schemaVersion": "2.0",
+    "drifts": [],
+    "totalDrifts": 0,
+    "criticalCount": 0,
+    "highCount": 0,
+    "mediumCount": 0,
+    "lowCount": 0,
+    "infoCount": 0
+  },
+  "openApiDrifts": [],
+  "openApiDriftReport": {
+    "schemaVersion": "2.0",
+    "drifts": [],
+    "totalDrifts": 0,
+    "criticalCount": 0,
+    "highCount": 0,
+    "mediumCount": 0,
+    "lowCount": 0,
+    "infoCount": 0,
+    "driftsByType": {}
+  },
+  "summary": {
+    "totalOrphanedBindings": 0,
+    "totalMissingUiFeatures": 0,
+    "totalStructuralIssues": 0,
+    "totalSecurityAuthzDrifts": 0,
+    "totalOpenApiDrifts": 0,
+    "totalEndpoints": 0,
+    "totalServiceMethods": 0,
+    "totalEntityFields": 0,
+    "totalDtos": 0,
+    "totalEnums": 0,
+    "totalVaadinPages": 0,
+    "totalVaadinComponents": 0,
+    "scanTimestamp": "2026-01-01T00:00:00Z",
+    "schemaVersion": "2.0"
+  }
+}

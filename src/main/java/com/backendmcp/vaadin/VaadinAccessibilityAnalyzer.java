@@ -33,6 +33,10 @@ public class VaadinAccessibilityAnalyzer {
     }
 
     public VaadinAccessibilityReport analyze(Path vaadinRoot) {
+        return analyze(vaadinRoot, null);
+    }
+
+    public VaadinAccessibilityReport analyze(Path vaadinRoot, com.backendmcp.config.DriftInspectorConfig config) {
         List<VaadinAccessibilityIssue> allIssues = new ArrayList<>();
         AtomicInteger totalViews = new AtomicInteger(0);
 
@@ -55,12 +59,18 @@ public class VaadinAccessibilityAnalyzer {
             throw new RuntimeException("Failed to walk Vaadin directory: " + e.getMessage(), e);
         }
 
-        int critical = (int) allIssues.stream().filter(i -> "Critical".equals(i.severity())).count();
-        int high = (int) allIssues.stream().filter(i -> "High".equals(i.severity())).count();
-        int medium = (int) allIssues.stream().filter(i -> "Medium".equals(i.severity())).count();
-        int low = (int) allIssues.stream().filter(i -> "Low".equals(i.severity())).count();
+        List<VaadinAccessibilityIssue> filtered = com.backendmcp.model.FindingFilter.filter(
+                allIssues,
+                VaadinAccessibilityIssue::severity,
+                VaadinAccessibilityIssue::confidence,
+                VaadinAccessibilityIssue::ruleId,
+                config);
+        int critical = (int) filtered.stream().filter(i -> "Critical".equalsIgnoreCase(i.severity())).count();
+        int high = (int) filtered.stream().filter(i -> "High".equalsIgnoreCase(i.severity())).count();
+        int medium = (int) filtered.stream().filter(i -> "Medium".equalsIgnoreCase(i.severity())).count();
+        int low = (int) filtered.stream().filter(i -> "Low".equalsIgnoreCase(i.severity())).count();
 
-        return new VaadinAccessibilityReport(allIssues, totalViews.get(), allIssues.size(), critical, high, medium, low);
+        return new VaadinAccessibilityReport(filtered, totalViews.get(), filtered.size(), critical, high, medium, low);
     }
 
     private List<VaadinAccessibilityIssue> analyzeFile(Path file) {
@@ -175,7 +185,10 @@ public class VaadinAccessibilityAnalyzer {
                 "ButtonWithoutAccessibleName", "High",
                 "Button '" + typeName + "' created without visible text or ARIA label - screen readers cannot identify it",
                 varName + " = new " + typeName + "(...)",
-                "Add visible text or set aria-label on the button"
+                "Add visible text or set aria-label on the button",
+                "HIGH", "VAADIN_A11Y_BUTTON_WITHOUT_ACCESSIBLE_NAME",
+                java.util.List.of("view=" + className, "element=" + varName),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", varName)
             ));
         }
 
@@ -186,7 +199,10 @@ public class VaadinAccessibilityAnalyzer {
                 "IconWithoutAccessibleName", "High",
                 "Icon component '" + typeName + "' created without accessible text - screen readers cannot describe it",
                 varName + " = new " + typeName + "(...)",
-                "Add aria-label or pair icon with visible text label"
+                "Add aria-label or pair icon with visible text label",
+                "HIGH", "VAADIN_A11Y_ICON_WITHOUT_ACCESSIBLE_NAME",
+                java.util.List.of("view=" + className, "element=" + varName),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", varName)
             ));
         }
     }
@@ -214,7 +230,10 @@ public class VaadinAccessibilityAnalyzer {
                 "HardcodedComponentSize", "Medium",
                 "Hardcoded component size '" + argStr + "' used in " + methodName + "() - use theme size variable instead",
                 scope + "." + methodName + "(" + argStr + ")",
-                "Use theme size variable (lumo-size-m, etc.) or relative sizing instead"
+                "Use theme size variable (lumo-size-m, etc.) or relative sizing instead",
+                "MEDIUM", "VAADIN_A11Y_HARDCODED_COMPONENT_SIZE",
+                java.util.List.of("view=" + className, "element=" + scope + "." + methodName, "value=" + argStr),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", scope)
             ));
         }
     }
@@ -240,7 +259,10 @@ public class VaadinAccessibilityAnalyzer {
                     "MissingAriaLabel", "High",
                     "Interactive component '" + argStr + "' added without accessible name - screen readers cannot identify it",
                     scope + ".add(" + argStr + ")",
-                    "Add aria-label or ensure component has visible text content"
+                    "Add aria-label or ensure component has visible text content",
+                    "HIGH", "VAADIN_A11Y_MISSING_ARIA_LABEL",
+                    java.util.List.of("view=" + className, "element=" + argStr),
+                    java.util.Map.of("viewClass", className, "routePath", routePath, "element", argStr)
                 ));
             }
         }
@@ -267,7 +289,10 @@ public class VaadinAccessibilityAnalyzer {
                 "ColorOnlyInformation", "Medium",
                 "Color-only indicator '" + argStr + "' used - may not be perceivable by color-blind users",
                 scope + "." + methodName + "(" + argStr + ")",
-                "Add accompanying text label or icon to convey the same information"
+                "Add accompanying text label or icon to convey the same information",
+                "MEDIUM", "VAADIN_A11Y_COLOR_ONLY_INFORMATION",
+                java.util.List.of("view=" + className, "element=" + scope + "." + methodName),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", scope)
             ));
         }
     }
@@ -294,7 +319,10 @@ public class VaadinAccessibilityAnalyzer {
                 "CustomTabIndex", "Medium",
                 "Custom tabindex '" + call.getArguments().get(0) + "' used - may disrupt natural focus order",
                 scope + "." + methodName + "(" + call.getArguments().get(0) + ")",
-                "Avoid custom tabindex values; rely on natural DOM order instead"
+                "Avoid custom tabindex values; rely on natural DOM order instead",
+                "MEDIUM", "VAADIN_A11Y_CUSTOM_TAB_INDEX",
+                java.util.List.of("view=" + className, "element=" + scope + "." + methodName),
+                java.util.Map.of("viewClass", className, "routePath", routePath, "element", scope)
             ));
         }
     }

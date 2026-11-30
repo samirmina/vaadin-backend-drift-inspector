@@ -40,7 +40,12 @@ public class BackwardCompatibilityAnalyzer {
     private static final Pattern RESPONSE_ENTITY_PATTERN =
         Pattern.compile("ResponseEntity");
 
-    public BackwardCompatibilityAnalysisResult analyze(Path backendRoot) {
+        public BackwardCompatibilityAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public BackwardCompatibilityAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<BackwardCompatibilityFinding> findings = new ArrayList<>();
         List<String> publicMethods = new ArrayList<>();
         List<String> endpointPaths = new ArrayList<>();
@@ -127,8 +132,10 @@ public class BackwardCompatibilityAnalyzer {
             ));
         }
 
-        return new BackwardCompatibilityAnalysisResult(
-            findings,
+                List<BackwardCompatibilityFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new BackwardCompatibilityAnalysisResult(
+            filteredFindings,
             publicMethods.size(),
             endpointPaths.size(),
             enumValues.size(),
@@ -169,6 +176,17 @@ public class BackwardCompatibilityAnalyzer {
         private final int requestBodyTypeCount;
         private final int uniquePathCount;
         private final int uniqueEnumValueCount;
+        private final String schemaVersion;
+
+                public BackwardCompatibilityAnalysisResult(List<BackwardCompatibilityFinding> findings,
+                                                   int publicMethodCount,
+                                                   int endpointPathCount,
+                                                   int enumValueCount,
+                                                   int requestBodyTypeCount,
+                                                   int uniquePathCount,
+                                                   int uniqueEnumValueCount) {
+            this(findings, publicMethodCount, endpointPathCount, enumValueCount, requestBodyTypeCount, uniquePathCount, uniqueEnumValueCount, "2.0");
+        }
 
         public BackwardCompatibilityAnalysisResult(List<BackwardCompatibilityFinding> findings,
                                                    int publicMethodCount,
@@ -176,7 +194,7 @@ public class BackwardCompatibilityAnalyzer {
                                                    int enumValueCount,
                                                    int requestBodyTypeCount,
                                                    int uniquePathCount,
-                                                   int uniqueEnumValueCount) {
+                                                   int uniqueEnumValueCount, String schemaVersion) {
             this.findings = findings;
             this.publicMethodCount = publicMethodCount;
             this.endpointPathCount = endpointPathCount;
@@ -184,6 +202,7 @@ public class BackwardCompatibilityAnalyzer {
             this.requestBodyTypeCount = requestBodyTypeCount;
             this.uniquePathCount = uniquePathCount;
             this.uniqueEnumValueCount = uniqueEnumValueCount;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<BackwardCompatibilityFinding> findings() { return findings; }
@@ -209,9 +228,12 @@ public class BackwardCompatibilityAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Backward Compatibility Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Public methods: ").append(publicMethodCount).append("\n");
             sb.append("Endpoint paths: ").append(endpointPathCount).append("\n");
             sb.append("Unique paths: ").append(uniquePathCount).append("\n");

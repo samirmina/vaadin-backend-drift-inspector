@@ -42,7 +42,12 @@ public class PaginationSortingAnalyzer {
     private static final Pattern CONTROLLER_PATTERN =
         Pattern.compile("@RestController|@Controller");
 
-    public PaginationSortingAnalysisResult analyze(Path backendRoot) {
+        public PaginationSortingAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public PaginationSortingAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<PaginationSortingFinding> findings = new ArrayList<>();
         List<String> controllerClasses = new ArrayList<>();
         List<String> controllersWithPageable = new ArrayList<>();
@@ -180,8 +185,10 @@ public class PaginationSortingAnalyzer {
             ));
         }
 
-        return new PaginationSortingAnalysisResult(
-            findings,
+                List<PaginationSortingFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new PaginationSortingAnalysisResult(
+            filteredFindings,
             controllerClasses.size(),
             controllersWithPageable.size(),
             controllersWithoutPageable.size(),
@@ -226,6 +233,19 @@ public class PaginationSortingAnalyzer {
         private final boolean hasMaxPageSize;
         private final boolean hasDefaultPageSize;
         private final boolean hasDefaultSort;
+        private final String schemaVersion;
+
+                public PaginationSortingAnalysisResult(List<PaginationSortingFinding> findings,
+                                               int controllerCount,
+                                               int controllersWithPageableCount,
+                                               int controllersWithoutPageableCount,
+                                               int controllersWithoutSortCount,
+                                               boolean hasPageConfig,
+                                               boolean hasMaxPageSize,
+                                               boolean hasDefaultPageSize,
+                                               boolean hasDefaultSort) {
+            this(findings, controllerCount, controllersWithPageableCount, controllersWithoutPageableCount, controllersWithoutSortCount, hasPageConfig, hasMaxPageSize, hasDefaultPageSize, hasDefaultSort, "2.0");
+        }
 
         public PaginationSortingAnalysisResult(List<PaginationSortingFinding> findings,
                                                int controllerCount,
@@ -235,7 +255,7 @@ public class PaginationSortingAnalyzer {
                                                boolean hasPageConfig,
                                                boolean hasMaxPageSize,
                                                boolean hasDefaultPageSize,
-                                               boolean hasDefaultSort) {
+                                               boolean hasDefaultSort, String schemaVersion) {
             this.findings = findings;
             this.controllerCount = controllerCount;
             this.controllersWithPageableCount = controllersWithPageableCount;
@@ -245,6 +265,7 @@ public class PaginationSortingAnalyzer {
             this.hasMaxPageSize = hasMaxPageSize;
             this.hasDefaultPageSize = hasDefaultPageSize;
             this.hasDefaultSort = hasDefaultSort;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<PaginationSortingFinding> findings() { return findings; }
@@ -272,9 +293,12 @@ public class PaginationSortingAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== Pagination & Sorting Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("Controllers: ").append(controllerCount).append("\n");
             sb.append("Controllers with Pageable: ").append(controllersWithPageableCount).append("\n");
             sb.append("Controllers without Pageable: ").append(controllersWithoutPageableCount).append("\n");

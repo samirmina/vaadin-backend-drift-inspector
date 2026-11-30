@@ -44,7 +44,12 @@ public class WebSocketAnalyzer {
     private static final Pattern ERROR_HANDLER_PATTERN =
         Pattern.compile("@MessageExceptionHandler|handleTransportError");
 
-    public WebSocketAnalysisResult analyze(Path backendRoot) {
+        public WebSocketAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public WebSocketAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
+
         List<WebSocketFinding> findings = new ArrayList<>();
         List<String> websocketEndpointClasses = new ArrayList<>();
         List<String> websocketConfigClasses = new ArrayList<>();
@@ -187,8 +192,10 @@ public class WebSocketAnalyzer {
             ));
         }
 
-        return new WebSocketAnalysisResult(
-            findings,
+                List<WebSocketFinding> filteredFindings = com.backendmcp.model.FindingFilter.filter(
+                findings, f -> f.severity(), f -> null, f -> f.ruleId(), config);
+return new WebSocketAnalysisResult(
+            filteredFindings,
             websocketEndpointClasses.size(),
             websocketConfigClasses.size(),
             endpointsWithoutAuth.size(),
@@ -237,6 +244,21 @@ public class WebSocketAnalyzer {
         private final boolean hasConnectTimeout;
         private final boolean hasAllowedOrigins;
         private final boolean hasErrorHandler;
+        private final String schemaVersion;
+
+                public WebSocketAnalysisResult(List<WebSocketFinding> findings,
+                                       int websocketEndpointCount,
+                                       int websocketConfigClassCount,
+                                       int endpointsWithoutAuthCount,
+                                       boolean hasWebSocketConfig,
+                                       boolean hasEnableWebSocket,
+                                       boolean hasAuthentication,
+                                       boolean hasMessageSizeLimit,
+                                       boolean hasConnectTimeout,
+                                       boolean hasAllowedOrigins,
+                                       boolean hasErrorHandler) {
+            this(findings, websocketEndpointCount, websocketConfigClassCount, endpointsWithoutAuthCount, hasWebSocketConfig, hasEnableWebSocket, hasAuthentication, hasMessageSizeLimit, hasConnectTimeout, hasAllowedOrigins, hasErrorHandler, "2.0");
+        }
 
         public WebSocketAnalysisResult(List<WebSocketFinding> findings,
                                        int websocketEndpointCount,
@@ -248,7 +270,7 @@ public class WebSocketAnalyzer {
                                        boolean hasMessageSizeLimit,
                                        boolean hasConnectTimeout,
                                        boolean hasAllowedOrigins,
-                                       boolean hasErrorHandler) {
+                                       boolean hasErrorHandler, String schemaVersion) {
             this.findings = findings;
             this.websocketEndpointCount = websocketEndpointCount;
             this.websocketConfigClassCount = websocketConfigClassCount;
@@ -260,6 +282,7 @@ public class WebSocketAnalyzer {
             this.hasConnectTimeout = hasConnectTimeout;
             this.hasAllowedOrigins = hasAllowedOrigins;
             this.hasErrorHandler = hasErrorHandler;
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
         }
 
         public List<WebSocketFinding> findings() { return findings; }
@@ -289,9 +312,12 @@ public class WebSocketAnalyzer {
         public boolean hasCritical() { return criticalCount() > 0; }
         public boolean hasHigh() { return highCount() > 0; }
 
-        public String toSummary() {
+                public String schemaVersion() { return schemaVersion; }
+
+public String toSummary() {
             StringBuilder sb = new StringBuilder();
             sb.append("=== WebSocket Analysis Report ===\n");
+            sb.append("Schema version: ").append(schemaVersion).append("\n");
             sb.append("WebSocket endpoint classes: ").append(websocketEndpointCount).append("\n");
             sb.append("WebSocket config classes: ").append(websocketConfigClassCount).append("\n");
             sb.append("Endpoints without auth: ").append(endpointsWithoutAuthCount).append("\n");

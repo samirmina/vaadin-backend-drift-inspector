@@ -209,8 +209,10 @@ class IncrementalAnalyzerExtendedCoverageTest {
         assertThat(changed1).hasSize(1);
         
         // Modify file
-        Thread.sleep(10); // Ensure mtime changes
-        Files.writeString(root.resolve("User.java"), "public class User { private String name; }");
+        Path userJava = root.resolve("User.java");
+        Files.writeString(userJava, "public class User { private String name; }");
+        Files.setLastModifiedTime(userJava, java.nio.file.attribute.FileTime.fromMillis(
+                Files.getLastModifiedTime(userJava).toMillis() + 2000));
         
         // Second run - should detect change
         var changed2 = analyzer.detectChanges(root, "test");
