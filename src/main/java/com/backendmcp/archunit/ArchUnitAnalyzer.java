@@ -156,6 +156,7 @@ public final class ArchUnitAnalyzer {
         try {
             ObjectMapper mapper = new ObjectMapper();
             ObjectNode root = mapper.createObjectNode();
+            root.put("schemaVersion", result.schemaVersion());
             root.put("projectRoot", result.projectRoot());
             root.put("success", result.success());
             root.put("totalViolations", result.totalViolations());
