@@ -186,15 +186,15 @@ public class SecretsScanner {
             this.metadata = metadata == null ? java.util.Map.of() : java.util.Map.copyOf(metadata);
         }
 
-        public String patternName() { return patternName; }
-        public String matchedText() { return matchedText; }
-        public int lineNumber() { return lineNumber; }
-        public String filePath() { return filePath; }
-        public Severity severity() { return severity; }
-        public String confidence() { return confidence; }
-        public String ruleId() { return ruleId; }
-        public List<String> evidence() { return evidence; }
-        public java.util.Map<String, String> metadata() { return metadata; }
+        @JsonProperty("patternName") public String patternName() { return patternName; }
+        @JsonProperty("matchedText") public String matchedText() { return matchedText; }
+        @JsonProperty("lineNumber") public int lineNumber() { return lineNumber; }
+        @JsonProperty("filePath") public String filePath() { return filePath; }
+        @JsonProperty("severity") public Severity severity() { return severity; }
+        @JsonProperty("confidence") public String confidence() { return confidence; }
+        @JsonProperty("ruleId") public String ruleId() { return ruleId; }
+        @JsonProperty("evidence") public List<String> evidence() { return evidence; }
+        @JsonProperty("metadata") public java.util.Map<String, String> metadata() { return metadata; }
         @JsonProperty("schemaVersion") public String schemaVersion() { return "2.0"; }
         public boolean isCritical() { return severity == Severity.CRITICAL; }
         public boolean isHigh() { return severity == Severity.HIGH; }
@@ -210,7 +210,7 @@ public class SecretsScanner {
             this.findings = findings;
         }
 
-        public List<SecretFinding> findings() { return findings; }
+        @JsonProperty("findings") public List<SecretFinding> findings() { return findings; }
         public int totalCount() { return findings.size(); }
         public int criticalCount() {
             return (int) findings.stream().filter(SecretFinding::isCritical).count();
