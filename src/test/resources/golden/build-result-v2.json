@@ -4,7 +4,7 @@
   "stdout" : "",
   "stderr" : "err",
   "duration" : 0.0,
-  "projectRoot" : "file:///mnt/d/WSL/backend-mcp/./",
+  "projectRoot" : "<PROJECT_ROOT>",
   "buildSystem" : "MAVEN",
   "compiledClasses" : [ ],
   "testClasses" : [ ],

@@ -30,7 +30,21 @@ class McpReportGoldenFixturesTest {
         MAPPER.findAndRegisterModules();
         JsonNode actual = MAPPER.readTree(MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(report));
         JsonNode expected = MAPPER.readTree(Files.readString(GOLDEN.resolve(file)));
+        normalize(actual);
+        normalize(expected);
         assertEquals(expected, actual, file);
+    }
+
+    private void normalize(JsonNode node) {
+        if (node == null) return;
+        if (node.isObject()) {
+            if (node.has("projectRoot")) {
+                ((com.fasterxml.jackson.databind.node.ObjectNode) node).put("projectRoot", "<PROJECT_ROOT>");
+            }
+            node.fields().forEachRemaining(e -> normalize(e.getValue()));
+        } else if (node.isArray()) {
+            node.forEach(this::normalize);
+        }
     }
 
     @Test void userFlow() throws Exception { assertGolden("user-flow-report-v2.json", new UserFlowReport(List.of(), List.of())); }
