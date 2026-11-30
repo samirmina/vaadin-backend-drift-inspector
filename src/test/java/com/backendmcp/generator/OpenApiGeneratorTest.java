@@ -22,7 +22,7 @@ class OpenApiGeneratorTest {
 
     @Test
     void testGenerateWithExistingTestData() throws Exception {
-        Path backendRoot = Path.of("/mnt/d/WSL/backend-mcp/test-data/backend");
+        Path backendRoot = Path.of("test-data/backend").toAbsolutePath().normalize();
         Path outputFile = Files.createTempFile("openapi", ".yaml");
         OpenApiGenerator.GenerationResult result = OpenApiGenerator.generate(backendRoot, outputFile);
         assertNotNull(result);
@@ -48,7 +48,7 @@ class OpenApiGeneratorTest {
 
     @Test
     void testGenerateWithNullOutputFile() {
-        Path backendRoot = Path.of("/mnt/d/WSL/backend-mcp/test-data/backend");
+        Path backendRoot = Path.of("test-data/backend").toAbsolutePath().normalize();
         OpenApiGenerator.GenerationResult result = OpenApiGenerator.generate(backendRoot, null);
         assertTrue(result.success);
         assertNotNull(result.outputFile);

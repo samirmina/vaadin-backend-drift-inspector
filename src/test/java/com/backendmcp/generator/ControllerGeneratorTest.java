@@ -44,8 +44,8 @@ class ControllerGeneratorTest {
 
     @Test
     void testGenerateWithExistingTestData() throws Exception {
-        Path backendRoot = Path.of("/mnt/d/WSL/backend-mcp/test-data/backend");
-        Path vaadinRoot = Path.of("/mnt/d/WSL/backend-mcp/test-data/vaadin");
+        Path backendRoot = Path.of("test-data/backend").toAbsolutePath().normalize();
+        Path vaadinRoot = Path.of("test-data/vaadin").toAbsolutePath().normalize();
         Path outputDir = Files.createTempDirectory("controller-test");
         ControllerGenerator.GenerationResult result = ControllerGenerator.generate(backendRoot, vaadinRoot, outputDir);
         assertTrue(result.success);
