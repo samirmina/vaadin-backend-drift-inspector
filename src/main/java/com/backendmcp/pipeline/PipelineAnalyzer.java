@@ -21,6 +21,10 @@ public class PipelineAnalyzer {
     }
 
     public PipelineAnalysisResult analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public PipelineAnalysisResult analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
         List<PipelineStage> allStages = new ArrayList<>();
         List<DataDependency> allDependencies = new ArrayList<>();
 
@@ -51,7 +55,7 @@ public class PipelineAnalyzer {
             .count();
         int criticalPathLength = calculateCriticalPathLength(allStages);
 
-        return new PipelineAnalysisResult(
+        PipelineAnalysisResult result = new PipelineAnalysisResult(
             allStages,
             allDependencies,
             allStages.size(),
@@ -62,6 +66,7 @@ public class PipelineAnalyzer {
             pipelineChains,
             dataFlowChains
         );
+        return result;
     }
 
     private List<PipelineStage> analyzeFile(Path file) {

@@ -21,6 +21,10 @@ public class OpenApiAnalyzer {
     }
 
     public OpenApiSpec analyze(Path specFile) {
+        return analyze(specFile, (com.backendmcp.config.DriftInspectorConfig) null);
+    }
+
+    public OpenApiSpec analyze(Path specFile, com.backendmcp.config.DriftInspectorConfig config) {
         try {
             String content = Files.readString(specFile);
             JsonNode rootNode = parseContent(content, specFile);
@@ -31,18 +35,18 @@ public class OpenApiAnalyzer {
     }
 
     public OpenApiSpec analyze(Path backendRoot, Path specDir) {
-        // Find OpenAPI spec files in the project
+        return analyze(backendRoot, specDir, null);
+    }
+
+    public OpenApiSpec analyze(Path backendRoot, Path specDir, com.backendmcp.config.DriftInspectorConfig config) {
         List<Path> specFiles = findSpecFiles(specDir);
         if (specFiles.isEmpty()) {
             specFiles = findSpecFiles(backendRoot);
         }
-        
         if (specFiles.isEmpty()) {
             return new OpenApiSpec("3.0.0", "Unknown", "1.0.0", "");
         }
-        
-        // Use the first spec file found
-        return analyze(specFiles.get(0));
+        return analyze(specFiles.get(0), config);
     }
 
     private List<Path> findSpecFiles(Path root) {

@@ -20,13 +20,24 @@ public final class ArchUnitAnalyzer {
     public ArchUnitAnalyzer() {}
 
     public record ArchUnitResult(
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion") String schemaVersion,
         String projectRoot,
         boolean success,
         int totalViolations,
         Map<String, List<String>> violationsByRule,
         Map<String, Integer> violationCounts,
         long durationMs
-    ) {}
+    ) {
+        public ArchUnitResult(String projectRoot, boolean success, int totalViolations,
+                              Map<String, List<String>> violationsByRule,
+                              Map<String, Integer> violationCounts, long durationMs) {
+            this("2.0", projectRoot, success, totalViolations, violationsByRule, violationCounts, durationMs);
+        }
+        public String toSummary() {
+            return "ArchUnitResult[schemaVersion=" + schemaVersion + ", success=" + success
+                    + ", totalViolations=" + totalViolations + ", rules=" + (violationsByRule == null ? 0 : violationsByRule.size()) + "]";
+        }
+    }
 
     /**
      * Run all ArchUnit rules against a project.

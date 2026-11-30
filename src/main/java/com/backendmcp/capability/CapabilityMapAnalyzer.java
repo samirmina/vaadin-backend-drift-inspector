@@ -29,9 +29,15 @@ public class CapabilityMapAnalyzer {
     }
 
     public CapabilityMapReport analyze(Path backendRoot, Path vaadinRoot) {
+        return analyze(backendRoot, vaadinRoot, null);
+    }
+
+    public CapabilityMapReport analyze(Path backendRoot, Path vaadinRoot, com.backendmcp.config.DriftInspectorConfig config) {
         BackendModel backendModel = backendAnalyzer.analyze(backendRoot);
         VaadinModel vaadinModel = vaadinAnalyzer.analyze(vaadinRoot);
-        return analyze(backendModel, vaadinModel);
+        CapabilityMapReport report = analyze(backendModel, vaadinModel);
+        // config reserved for future filtering; preserve existing behavior
+        return report;
     }
 
     public CapabilityMapReport analyze(BackendModel backendModel, VaadinModel vaadinModel) {
