@@ -1,4 +1,18 @@
 {
-  "findings" : [ ],
+  "findings" : [ {
+    "category" : "AUTHORIZATION",
+    "severity" : "HIGH",
+    "ruleId" : "MISSING_AUTH",
+    "className" : "C",
+    "methodName" : "m",
+    "description" : "desc",
+    "recommendation" : "rec",
+    "confidence" : "HIGH",
+    "evidence" : [ "ev" ],
+    "metadata" : {
+      "k" : "v"
+    },
+    "schemaVersion" : "2.0"
+  } ],
   "schemaVersion" : "2.0"
 }
