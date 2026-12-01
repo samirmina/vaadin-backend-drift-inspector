@@ -2,33 +2,48 @@ package com.backendmcp.model;
 
 import com.backendmcp.config.DriftInspectorConfig;
 import org.junit.jupiter.api.Test;
+
 import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class FindingFilterTest {
+
+    record Item(String severity, String confidence, String ruleId) {}
+
     @Test
-    void filtersBySeverityConfidenceAndRuleId() {
-        DriftInspectorConfig cfg = DriftInspectorConfig.defaults();
-        cfg.precision.minSeverity = "HIGH";
-        cfg.precision.minConfidence = "MEDIUM";
-        cfg.precision.excludeRuleIds = List.of("DROP_ME");
-
-        MissingUiFeature high = new MissingUiFeature("C","m","GET /x","T","HIGH","HIGH","KEEP",List.of(),java.util.Map.of());
-        MissingUiFeature low = new MissingUiFeature("C","m","GET /y","T","LOW","HIGH","KEEP",List.of(),java.util.Map.of());
-        MissingUiFeature lowConf = new MissingUiFeature("C","m","GET /z","T","HIGH","LOW","KEEP",List.of(),java.util.Map.of());
-        MissingUiFeature excluded = new MissingUiFeature("C","m","GET /w","T","HIGH","HIGH","DROP_ME",List.of(),java.util.Map.of());
-
-        var out = FindingFilter.filter(List.of(high, low, lowConf, excluded),
-                MissingUiFeature::getSeverity, MissingUiFeature::getConfidence, MissingUiFeature::getRuleId, cfg);
-        assertEquals(1, out.size());
-        assertEquals("GET /x", out.get(0).getEndpoint());
+    void defaultsIncludeAllFindings() {
+        DriftInspectorConfig cfg = new DriftInspectorConfig();
+        List<Item> items = List.of(
+                new Item("INFO", "LOW", "R1"),
+                new Item("CRITICAL", "HIGH", "R2"));
+        List<Item> filtered = FindingFilter.filter(items, Item::severity, Item::confidence, Item::ruleId, cfg);
+        assertEquals(items, filtered);
     }
 
     @Test
-    void includeRuleIdsActsAsAllowList() {
-        DriftInspectorConfig cfg = DriftInspectorConfig.defaults();
-        cfg.precision.includeRuleIds = List.of("ALLOW");
-        assertTrue(FindingFilter.include("HIGH","HIGH","ALLOW", cfg));
-        assertFalse(FindingFilter.include("HIGH","HIGH","OTHER", cfg));
+    void minSeverityAndConfidenceFilter() {
+        DriftInspectorConfig cfg = new DriftInspectorConfig();
+        cfg.precision.minSeverity = "HIGH";
+        cfg.precision.minConfidence = "MEDIUM";
+        List<Item> items = List.of(
+                new Item("INFO", "LOW", "R1"),
+                new Item("HIGH", "MEDIUM", "R2"),
+                new Item("CRITICAL", "HIGH", "R3"));
+        List<Item> filtered = FindingFilter.filter(items, Item::severity, Item::confidence, Item::ruleId, cfg);
+        assertEquals(2, filtered.size());
+        assertEquals("R2", filtered.get(0).ruleId());
+        assertEquals("R3", filtered.get(1).ruleId());
+    }
+
+    @Test
+    void includeExcludeRuleIdsApply() {
+        DriftInspectorConfig cfg = new DriftInspectorConfig();
+        cfg.precision.includeRuleIds = List.of("R2", "R3");
+        cfg.precision.excludeRuleIds = List.of("R3");
+        List<Item> items = List.of(new Item("HIGH", "HIGH", "R1"), new Item("HIGH", "HIGH", "R2"), new Item("HIGH", "HIGH", "R3"));
+        List<Item> filtered = FindingFilter.filter(items, Item::severity, Item::confidence, Item::ruleId, cfg);
+        assertEquals(1, filtered.size());
+        assertEquals("R2", filtered.get(0).ruleId());
     }
 }
