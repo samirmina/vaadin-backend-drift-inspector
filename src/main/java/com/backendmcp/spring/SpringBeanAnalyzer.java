@@ -49,10 +49,18 @@ public class SpringBeanAnalyzer extends BackendAnalyzer {
     }
 
     public SpringBeanAnalysis analyzeSpringBeans(Path projectRoot, boolean includeDependencies, boolean includeCycles) {
-        return analyzeSpringBeans(projectRoot, includeDependencies, includeCycles, null);
+        return analyzeSpringBeans(projectRoot, includeDependencies, includeCycles, null, null);
+    }
+
+    public SpringBeanAnalysis analyzeSpringBeans(Path projectRoot, boolean includeDependencies, boolean includeCycles, com.backendmcp.config.DriftInspectorConfig config) {
+        return analyzeSpringBeans(projectRoot, includeDependencies, includeCycles, null, config);
     }
 
     public SpringBeanAnalysis analyzeSpringBeans(Path projectRoot, boolean includeDependencies, boolean includeCycles, AnalysisCache externalCache) {
+        return analyzeSpringBeans(projectRoot, includeDependencies, includeCycles, externalCache, null);
+    }
+
+    public SpringBeanAnalysis analyzeSpringBeans(Path projectRoot, boolean includeDependencies, boolean includeCycles, AnalysisCache externalCache, com.backendmcp.config.DriftInspectorConfig config) {
         AnalysisCache activeCache = externalCache != null ? externalCache : this.cache;
         
         // Compute cache key
