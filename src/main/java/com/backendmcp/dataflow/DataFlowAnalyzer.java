@@ -43,8 +43,8 @@ public class DataFlowAnalyzer {
     }
 
     public DataFlowReport analyze(Path backendRoot, Path vaadinRoot) {
-        BackendModel backendModel = backendAnalyzer.analyze(backendRoot);
-        VaadinModel vaadinModel = vaadinAnalyzer.analyze(vaadinRoot);
+        BackendModel backendModel = backendAnalyzer.analyze(backendRoot, config);
+        VaadinModel vaadinModel = vaadinAnalyzer.analyze(vaadinRoot, config);
 
         List<DataFlowTrace> traces = new ArrayList<>();
         List<DataFlowIssue> issues = new ArrayList<>();

@@ -85,8 +85,9 @@ public class ResourcesConfig {
                         "Security intent analysis findings for a Spring Boot backend.",
                         args -> {
                             Path backend = Paths.get((String) args.get("backendRoot"));
+                            DriftInspectorConfig config = ConfigLoader.load(Paths.get("drift-inspector.yaml"));
                             SecurityIntentAnalyzer analyzer = new SecurityIntentAnalyzer(backend);
-                            SecurityIntentReport report = analyzer.analyze(backend);
+                            SecurityIntentReport report = analyzer.analyze(backend, config);
                             return securityReportText(report);
                         }));
 
@@ -95,8 +96,9 @@ public class ResourcesConfig {
                         "OpenAPI / Swagger specification extracted from a Spring Boot backend.",
                         args -> {
                             Path backend = Paths.get((String) args.get("backendRoot"));
+                            DriftInspectorConfig config = ConfigLoader.load(Paths.get("drift-inspector.yaml"));
                             OpenApiAnalyzer analyzer = new OpenApiAnalyzer();
-                            com.backendmcp.model.OpenApiSpec spec = analyzer.analyze(backend, backend);
+                            com.backendmcp.model.OpenApiSpec spec = analyzer.analyze(backend, backend, config);
                             return openApiSpecText(spec);
                         }));
 
@@ -106,14 +108,15 @@ public class ResourcesConfig {
                         args -> {
                             Path backend = Paths.get((String) args.get("backendRoot"));
                             Path vaadin = Paths.get((String) args.get("vaadinRoot"));
+                            DriftInspectorConfig config = ConfigLoader.load(Paths.get("drift-inspector.yaml"));
                             BackendAnalyzer ba = new BackendAnalyzer(backend);
-                            BackendModel backendModel = ba.analyze(backend);
+                            BackendModel backendModel = ba.analyze(backend, config);
                             com.backendmcp.model.OpenApiSpec openApiSpec =
-                                    new OpenApiAnalyzer().analyze(backend, backend);
-                            VaadinModel vaadinModel = new VaadinAnalyzer().analyze(vaadin);
+                                    new OpenApiAnalyzer().analyze(backend, backend, config);
+                            VaadinModel vaadinModel = new VaadinAnalyzer().analyze(vaadin, config);
                             java.util.List<com.backendmcp.model.OpenApiDrift> drifts =
                                     new com.backendmcp.analysis.OpenApiDriftAnalyzer()
-                                            .analyze(backendModel, openApiSpec, vaadinModel);
+                                            .analyze(backendModel, openApiSpec, vaadinModel, config);
                             com.backendmcp.model.OpenApiDriftReport report =
                                     com.backendmcp.model.OpenApiDriftReport.fromDrifts(drifts);
                             return openApiDriftReportText(report);
@@ -124,8 +127,9 @@ public class ResourcesConfig {
                         "Vaadin navigation, layout, theming, and interactive elements report.",
                         args -> {
                             Path vaadin = Paths.get((String) args.get("vaadinRoot"));
+                            DriftInspectorConfig config = ConfigLoader.load(Paths.get("drift-inspector.yaml"));
                             NavigationAnalyzer analyzer = new NavigationAnalyzer();
-                            NavigationReport report = analyzer.analyze(vaadin);
+                            NavigationReport report = analyzer.analyze(vaadin, config);
                             return navigationReportText(report);
                         }));
 
@@ -134,7 +138,7 @@ public class ResourcesConfig {
                         "Vaadin user navigation flow graph as Mermaid flowchart.",
                         args -> {
                             Path vaadin = Paths.get((String) args.get("vaadinRoot"));
-                            UserFlowReport report = new UserFlowAnalyzer().analyze(vaadin);
+                            DriftInspectorConfig config = ConfigLoader.load(Paths.get("drift-inspector.yaml")); UserFlowReport report = new UserFlowAnalyzer().analyze(vaadin, config);
                             return report.toMermaid();
                         }));
 
