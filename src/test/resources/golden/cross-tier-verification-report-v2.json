@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "2.0",
+  "mappings": [],
+  "issues": [],
+  "backendModel": {
+    "endpoints": [],
+    "serviceMethods": [],
+    "repositoryMethods": [],
+    "entityFields": [],
+    "dtos": [],
+    "enums": [],
+    "serviceToClassMap": {}
+  },
+  "vaadinModel": {
+    "views": [],
+    "components": [],
+    "binders": [],
+    "grids": [],
+    "navigation": [],
+    "viewToRouteMap": {}
+  }
+}

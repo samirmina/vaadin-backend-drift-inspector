@@ -8,7 +8,11 @@ import com.backendmcp.platform.PlatformAnalysisResult;
 import com.backendmcp.ui.UITestResult;
 import com.backendmcp.vaadin.NavigationReport;
 import com.backendmcp.vaadin.UserFlowReport;
+import com.backendmcp.vaadin.VaadinAccessibilityReport;
 import com.backendmcp.vaadin.VaadinLayoutFixResult;
+import com.backendmcp.vaadin.VaadinLayoutReport;
+import com.backendmcp.vaadin.VaadinStyleReport;
+import com.backendmcp.verification.CrossTierVerificationReport;
 import com.backendmcp.verification.DeadCodeReport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -56,4 +60,8 @@ class McpReportGoldenFixturesTest {
     @Test void pipeline() throws Exception { assertGolden("pipeline-analysis-result-v2.json", new PipelineAnalysisResult(List.of(),List.of(),0,0,0,0,0,Map.of(),Map.of())); }
     @Test void uiTest() throws Exception { assertGolden("ui-test-result-v2.json", UITestResult.passed("t","d",1)); }
     @Test void layoutFix() throws Exception { assertGolden("vaadin-layout-fix-result-v2.json", new VaadinLayoutFixResult(List.of(),0,0,0,0,0,0)); }
+    @Test void layoutReport() throws Exception { assertGolden("vaadin-layout-report-v2.json", new VaadinLayoutReport(List.of(),0,0,0,0,0,0)); }
+    @Test void styleReport() throws Exception { assertGolden("vaadin-style-report-v2.json", new VaadinStyleReport(List.of(),0,0,0,0,0,0)); }
+    @Test void accessibilityReport() throws Exception { assertGolden("vaadin-accessibility-report-v2.json", new VaadinAccessibilityReport(List.of(),0,0,0,0,0,0)); }
+    @Test void crossTierReport() throws Exception { assertGolden("cross-tier-verification-report-v2.json", new CrossTierVerificationReport(List.of(), List.of(), new com.backendmcp.backend.BackendModel(List.of(),List.of(),List.of(),List.of(),List.of(),List.of(),Map.of()), new com.backendmcp.vaadin.VaadinModel(List.of(),List.of(),List.of(),List.of(),List.of(),Map.of()))); }
 }
