@@ -69,8 +69,8 @@ public class OpenApiConsolidatedConfig {
                             sb.append("Error: vaadinRoot required for drift analysis\n");
                         } else {
                             DriftInspectorConfig config = ConfigLoader.load(Paths.get(configFile));
-                            BackendModel backendModel = new BackendAnalyzer(backend).analyze(backend);
-                            VaadinModel vaadinModel = new VaadinAnalyzer().analyze(Paths.get(vaadinRoot));
+                            BackendModel backendModel = new BackendAnalyzer(backend).analyze(backend, config);
+                            VaadinModel vaadinModel = new VaadinAnalyzer().analyze(Paths.get(vaadinRoot), config);
                             java.util.List<com.backendmcp.model.OpenApiDrift> drifts =
                                     new OpenApiDriftAnalyzer().analyze(backendModel, spec, vaadinModel, config);
                             OpenApiDriftReport report = OpenApiDriftReport.fromDrifts(drifts);

@@ -35,7 +35,7 @@ public class VaadinToolsConfig {
                 McpToolsConfig.VAADIN_ONLY_SCHEMA,
                 args -> {
                     Path vaadin = Paths.get((String) args.get("vaadinRoot"));
-                    VaadinModel model = new VaadinAnalyzer().analyze(vaadin);
+                    VaadinModel model = new VaadinAnalyzer().analyze(vaadin, null);
                     return vaadinSummary(model);
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -48,7 +48,7 @@ public class VaadinToolsConfig {
                 McpToolsConfig.VAADIN_ONLY_SCHEMA,
                 args -> {
                     Path vaadin = Paths.get((String) args.get("vaadinRoot"));
-                    UserFlowReport report = new UserFlowAnalyzer().analyze(vaadin);
+                    UserFlowReport report = new UserFlowAnalyzer().analyze(vaadin, null);
                     return userFlowSummary(report);
                 },
                 McpToolsConfig::coverageGateFromArgs);

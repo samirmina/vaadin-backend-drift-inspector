@@ -74,12 +74,12 @@ public class VaadinAnalysisConsolidatedConfig {
         
         switch (mode) {
             case "full": {
-                VaadinModel model = new VaadinAnalyzer().analyze(vaadinRoot);
+                VaadinModel model = new VaadinAnalyzer().analyze(vaadinRoot, null);
                 sb.append(vaadinSummary(model));
                 break;
             }
             case "user_flow": {
-                UserFlowReport report = new UserFlowAnalyzer().analyze(vaadinRoot);
+                UserFlowReport report = new UserFlowAnalyzer().analyze(vaadinRoot, null);
                 if (outputFormat.equals("mermaid")) {
                     sb.append(report.toMermaid());
                 } else {
@@ -88,7 +88,7 @@ public class VaadinAnalysisConsolidatedConfig {
                 break;
             }
             case "navigation": {
-                NavigationReport report = new NavigationAnalyzer().analyze(vaadinRoot);
+                NavigationReport report = new NavigationAnalyzer().analyze(vaadinRoot, null);
                 sb.append(navigationSummary(report));
                 break;
             }

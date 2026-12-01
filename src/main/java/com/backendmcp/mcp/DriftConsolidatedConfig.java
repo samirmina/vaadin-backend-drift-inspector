@@ -96,8 +96,8 @@ public class DriftConsolidatedConfig {
                     Path vaadin = Paths.get((String) args.get("vaadinRoot"));
                     String configFile = (String) args.getOrDefault("configFile", "drift-inspector.yaml");
                     DriftInspectorConfig config = ConfigLoader.load(Paths.get(configFile));
-                    BackendModel backendModel = new BackendAnalyzer(backend).analyze(backend);
-                    VaadinModel vaadinModel = new VaadinAnalyzer().analyze(vaadin);
+                    BackendModel backendModel = new BackendAnalyzer(backend).analyze(backend, config);
+                    VaadinModel vaadinModel = new VaadinAnalyzer().analyze(vaadin, config);
                     CrossTierVerificationReport report = new CrossTierVerifier.Builder()
                             .backendModel(backendModel).vaadinModel(vaadinModel).config(config).build().verify(config);
                     return report.toSummary();
@@ -257,8 +257,8 @@ public class DriftConsolidatedConfig {
                     }
                     
                     DriftInspectorConfig config = ConfigLoader.load(Paths.get(configFile));
-                    BackendModel backendModel = new BackendAnalyzer(backendModule.get().root()).analyze(backendModule.get().root());
-                    VaadinModel vaadinModel = new VaadinAnalyzer().analyze(vaadinModule.get().root());
+                    BackendModel backendModel = new BackendAnalyzer(backendModule.get().root()).analyze(backendModule.get().root(), config);
+                    VaadinModel vaadinModel = new VaadinAnalyzer().analyze(vaadinModule.get().root(), config);
                     CrossTierVerificationReport report = new CrossTierVerifier.Builder()
                             .backendModel(backendModel).vaadinModel(vaadinModel).config(config).build().verify(config);
                     
