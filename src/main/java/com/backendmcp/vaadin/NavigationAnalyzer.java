@@ -24,6 +24,10 @@ public class NavigationAnalyzer {
     }
 
     public NavigationReport analyze(Path vaadinRoot) {
+        return analyze(vaadinRoot, null);
+    }
+
+    public NavigationReport analyze(Path vaadinRoot, com.backendmcp.config.DriftInspectorConfig config) {
         List<PageNavigationInfo> pages = new ArrayList<>();
 
         try {

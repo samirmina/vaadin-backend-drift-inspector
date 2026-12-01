@@ -24,6 +24,10 @@ public class VaadinAnalyzer {
     }
 
     public VaadinModel analyze(Path vaadinRoot) {
+        return analyze(vaadinRoot, null);
+    }
+
+    public VaadinModel analyze(Path vaadinRoot, com.backendmcp.config.DriftInspectorConfig config) {
         List<VaadinView> views = new ArrayList<>();
         List<VaadinComponent> components = new ArrayList<>();
         List<BinderUsage> binders = new ArrayList<>();

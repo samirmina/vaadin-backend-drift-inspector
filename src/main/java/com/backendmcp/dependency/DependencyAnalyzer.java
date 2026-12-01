@@ -115,10 +115,18 @@ public class DependencyAnalyzer {
     }
 
     public DependencyModel analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public DependencyModel analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
         return analyze(Collections.singletonList(backendRoot));
     }
 
     public DependencyModel analyze(List<Path> backendRoots) {
+        return analyze(backendRoots, null);
+    }
+
+    public DependencyModel analyze(List<Path> backendRoots, com.backendmcp.config.DriftInspectorConfig config) {
         List<Path> roots = (backendRoots == null || backendRoots.isEmpty()) ? new ArrayList<>(moduleRoots) : backendRoots;
         Map<String, DependencyNode> nodes = new HashMap<>();
         Map<String, String> classToPackage = new HashMap<>();

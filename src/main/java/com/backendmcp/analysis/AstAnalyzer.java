@@ -20,6 +20,10 @@ public class AstAnalyzer {
     }
 
     public Map<String, List<String>> analyze(Path file) {
+        return analyze(file, null);
+    }
+
+    public Map<String, List<String>> analyze(Path file, com.backendmcp.config.DriftInspectorConfig config) {
         Map<String, List<String>> result = new HashMap<>();
         try {
             CompilationUnit cu = new JavaParser().parse(file).getResult().orElseThrow();

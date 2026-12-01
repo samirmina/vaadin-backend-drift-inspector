@@ -26,6 +26,10 @@ public class UserFlowAnalyzer {
     }
 
 public UserFlowReport analyze(Path vaadinRoot) {
+        return analyze(vaadinRoot, null);
+    }
+
+    public UserFlowReport analyze(Path vaadinRoot, com.backendmcp.config.DriftInspectorConfig config) {
         List<UserFlowNode> nodes = new ArrayList<>();
         List<UserFlowEdge> edges = new ArrayList<>();
         Map<String, String> classToRoute = new HashMap<>(); // className -> routePath

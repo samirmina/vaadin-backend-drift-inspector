@@ -64,6 +64,10 @@ public class BackendAnalyzer {
     }
 
     public BackendModel analyze(Path backendRoot) {
+        return analyze(backendRoot, null);
+    }
+
+    public BackendModel analyze(Path backendRoot, com.backendmcp.config.DriftInspectorConfig config) {
         List<ControllerEndpoint> endpoints = new ArrayList<>();
         List<ServiceMethod> serviceMethods = new ArrayList<>();
         List<RepositoryMethod> repositoryMethods = new ArrayList<>();
