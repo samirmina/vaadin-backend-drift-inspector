@@ -49,7 +49,8 @@ class McpReportContractsSmokeTest {
                 new VaadinStyleReport(List.of(), 0, 0, 0, 0, 0, 0),
                 new VaadinAccessibilityReport(List.of(), 0, 0, 0, 0, 0, 0),
                 new UserFlowReport(List.of(), List.of()),
-                new CapabilityMapReport(List.of(), List.of(), List.of())
+                new CapabilityMapReport(List.of(), List.of(), List.of()),
+                new VaadinUITestResult(0, 0, List.of(), "http://localhost:8080")
         };
         for (Object report : reports) {
             JsonNode node = MAPPER.readTree(MAPPER.writeValueAsString(report));
@@ -81,7 +82,8 @@ class McpReportContractsSmokeTest {
                 PlatformAnalysisResult.failure("err", java.time.Duration.ZERO),
                 new DeadCodeReport(List.of(), List.of(), List.of(), 0, 0, 0, 0, 0, 0, 0, 0, 0, null),
                 UITestResult.passed("t","d",1),
-                new VaadinLayoutFixResult(List.of(), 0, 0, 0, 0, 0, 0)
+                new VaadinLayoutFixResult(List.of(), 0, 0, 0, 0, 0, 0),
+                new VaadinUITestResult(0, 0, List.of(), "http://localhost:8080")
         };
         for (Object report : reports) {
             String summary = (String) report.getClass().getMethod("toSummary").invoke(report);
