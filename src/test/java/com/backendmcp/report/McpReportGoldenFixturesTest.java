@@ -13,6 +13,7 @@ import com.backendmcp.vaadin.VaadinLayoutFixResult;
 import com.backendmcp.vaadin.VaadinLayoutReport;
 import com.backendmcp.vaadin.VaadinStyleReport;
 import com.backendmcp.security.SecurityAuthzDriftReport;
+import com.backendmcp.capability.CapabilityMapReport;
 import com.backendmcp.verification.CrossTierVerificationReport;
 import com.backendmcp.verification.DeadCodeReport;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -66,4 +67,5 @@ class McpReportGoldenFixturesTest {
     @Test void accessibilityReport() throws Exception { assertGolden("vaadin-accessibility-report-v2.json", new VaadinAccessibilityReport(List.of(),0,0,0,0,0,0)); }
     @Test void crossTierReport() throws Exception { assertGolden("cross-tier-verification-report-v2.json", new CrossTierVerificationReport(List.of(), List.of(), new com.backendmcp.backend.BackendModel(List.of(),List.of(),List.of(),List.of(),List.of(),List.of(),Map.of()), new com.backendmcp.vaadin.VaadinModel(List.of(),List.of(),List.of(),List.of(),List.of(),Map.of()))); }
     @Test void securityAuthzDriftReport() throws Exception { assertGolden("security-authz-drift-report-v2.json", new SecurityAuthzDriftReport(List.of())); }
+    @Test void capabilityMapReport() throws Exception { assertGolden("capability-map-report-v2.json", new CapabilityMapReport(List.of(),List.of(),List.of())); }
 }
