@@ -15,6 +15,7 @@ import com.backendmcp.vaadin.VaadinStyleReport;
 import com.backendmcp.security.SecurityAuthzDriftReport;
 import com.backendmcp.security.SecurityDeepScanReport;
 import com.backendmcp.capability.CapabilityMapReport;
+import com.backendmcp.dataflow.DataFlowReport;
 import com.backendmcp.verification.CrossTierVerificationReport;
 import com.backendmcp.verification.DeadCodeReport;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -70,4 +71,5 @@ class McpReportGoldenFixturesTest {
     @Test void securityAuthzDriftReport() throws Exception { assertGolden("security-authz-drift-report-v2.json", new SecurityAuthzDriftReport(List.of())); }
     @Test void capabilityMapReport() throws Exception { assertGolden("capability-map-report-v2.json", new CapabilityMapReport(List.of(),List.of(),List.of())); }
     @Test void securityDeepScanReport() throws Exception { assertGolden("security-deep-scan-report-v2.json", new SecurityDeepScanReport(List.of())); }
+    @Test void dataFlowReport() throws Exception { assertGolden("data-flow-report-v2.json", new DataFlowReport(List.of(),List.of())); }
 }
