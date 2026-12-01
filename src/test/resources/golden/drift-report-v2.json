@@ -1,0 +1,11 @@
+{
+  "schemaVersion" : "2.0",
+  "orphanedVaadinBindings" : [ ],
+  "missingUiForBackendFeatures" : [ ],
+  "structuralIssues" : [ ],
+  "securityAuthzDrifts" : [ ],
+  "securityAuthzDriftReport" : null,
+  "openApiDrifts" : [ ],
+  "openApiDriftReport" : null,
+  "summary" : null
+}

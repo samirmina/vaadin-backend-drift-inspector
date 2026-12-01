@@ -15,7 +15,10 @@ import com.backendmcp.vaadin.VaadinStyleReport;
 import com.backendmcp.security.SecurityAuthzDriftReport;
 import com.backendmcp.security.SecurityDeepScanReport;
 import com.backendmcp.capability.CapabilityMapReport;
+import com.backendmcp.model.DriftReport;
+import com.backendmcp.model.OpenApiDriftReport;
 import com.backendmcp.dataflow.DataFlowReport;
+import com.backendmcp.ui.VaadinUITestResult;
 import com.backendmcp.verification.CrossTierVerificationReport;
 import com.backendmcp.verification.DeadCodeReport;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -72,4 +75,7 @@ class McpReportGoldenFixturesTest {
     @Test void capabilityMapReport() throws Exception { assertGolden("capability-map-report-v2.json", new CapabilityMapReport(List.of(),List.of(),List.of())); }
     @Test void securityDeepScanReport() throws Exception { assertGolden("security-deep-scan-report-v2.json", new SecurityDeepScanReport(List.of())); }
     @Test void dataFlowReport() throws Exception { assertGolden("data-flow-report-v2.json", new DataFlowReport(List.of(),List.of())); }
+    @Test void driftReport() throws Exception { assertGolden("drift-report-v2.json", new DriftReport(List.of(),List.of(),List.of(),List.of(),null,List.of(),null,null)); }
+    @Test void openApiDriftReport() throws Exception { assertGolden("open-api-drift-report-v2.json", new OpenApiDriftReport(List.of(),0,0,0,0,0,0,Map.of())); }
+    @Test void vaadinUiTestResult() throws Exception { assertGolden("vaadin-ui-test-result-v2.json", new VaadinUITestResult(0,0,List.of(),"http://localhost:8080")); }
 }
