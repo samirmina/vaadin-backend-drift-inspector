@@ -148,8 +148,9 @@ public class ResourcesConfig {
                         args -> {
                             Path backend = Paths.get((String) args.get("backendRoot"));
                             Path vaadin = Paths.get((String) args.get("vaadinRoot"));
+                            DriftInspectorConfig config = ConfigLoader.load(Paths.get("drift-inspector.yaml"));
                             CapabilityMapAnalyzer analyzer = new CapabilityMapAnalyzer(backend, vaadin);
-                            CapabilityMapReport report = analyzer.analyze(backend, vaadin);
+                            CapabilityMapReport report = analyzer.analyze(backend, vaadin, config);
                             return analyzer.toC4Mermaid(report);
                         }));
 
@@ -159,7 +160,8 @@ public class ResourcesConfig {
                         args -> {
                             Path backend = Paths.get((String) args.get("backendRoot"));
                             Path vaadin = Paths.get((String) args.get("vaadinRoot"));
-                            DataFlowAnalyzer analyzer = new DataFlowAnalyzer(backend, vaadin);
+                            DriftInspectorConfig config = ConfigLoader.load(Paths.get("drift-inspector.yaml"));
+                            DataFlowAnalyzer analyzer = new DataFlowAnalyzer(backend, vaadin, config);
                             DataFlowReport report = analyzer.analyze(backend, vaadin);
                             return dataflowReportText(report);
                         }));
