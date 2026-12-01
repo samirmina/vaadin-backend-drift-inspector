@@ -193,11 +193,24 @@ public class CrossModuleDependencyAnalyzer {
     
     // Records for the report
     public record CrossModuleDependencyReport(
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion") String schemaVersion,
         Map<String, ModuleAnalysis> moduleAnalyses,
         InterModuleGraph interModuleGraph,
         Map<String, List<String>> moduleCycles,
         ModuleMetrics metrics
-    ) {}
+    ) {
+        public CrossModuleDependencyReport(Map<String, ModuleAnalysis> moduleAnalyses,
+                                           InterModuleGraph interModuleGraph,
+                                           Map<String, List<String>> moduleCycles,
+                                           ModuleMetrics metrics) {
+            this("2.0", moduleAnalyses, interModuleGraph, moduleCycles, metrics);
+        }
+        public String toSummary() {
+            return "CrossModuleDependencyReport[schemaVersion=" + schemaVersion
+                    + ", modules=" + (moduleAnalyses == null ? 0 : moduleAnalyses.size())
+                    + ", cycles=" + (moduleCycles == null ? 0 : moduleCycles.size()) + "]";
+        }
+    }
     
     public record ModuleAnalysis(
         String moduleName,

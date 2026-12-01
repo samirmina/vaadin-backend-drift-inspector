@@ -396,10 +396,19 @@ public class CapabilityMapAnalyzer {
 
     // Records for module-aware capability maps
     public record ModuleCapabilityMapReport(
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion") String schemaVersion,
         Map<String, CapabilityMapReport> moduleReports,
         CapabilityMapReport aggregatedReport,
         CrossModuleDependencyAnalyzer.CrossModuleDependencyReport crossModuleReport
     ) {
-        public String schemaVersion() { return "2.0"; }
+        public ModuleCapabilityMapReport(Map<String, CapabilityMapReport> moduleReports,
+                                         CapabilityMapReport aggregatedReport,
+                                         CrossModuleDependencyAnalyzer.CrossModuleDependencyReport crossModuleReport) {
+            this("2.0", moduleReports, aggregatedReport, crossModuleReport);
+        }
+        public String toSummary() {
+            return "ModuleCapabilityMapReport[schemaVersion=" + schemaVersion
+                    + ", modules=" + (moduleReports == null ? 0 : moduleReports.size()) + "]";
+        }
     }
 }
