@@ -14,6 +14,7 @@ import com.backendmcp.vaadin.VaadinLayoutReport;
 import com.backendmcp.vaadin.VaadinStyleReport;
 import com.backendmcp.security.SecurityAuthzDriftReport;
 import com.backendmcp.security.SecurityDeepScanReport;
+import com.backendmcp.security.SecurityIntentReport;
 import com.backendmcp.capability.CapabilityMapReport;
 import com.backendmcp.model.DriftReport;
 import com.backendmcp.model.OpenApiDriftReport;
@@ -78,4 +79,5 @@ class McpReportGoldenFixturesTest {
     @Test void driftReport() throws Exception { assertGolden("drift-report-v2.json", new DriftReport(List.of(),List.of(),List.of(),List.of(),null,List.of(),null,null)); }
     @Test void openApiDriftReport() throws Exception { assertGolden("open-api-drift-report-v2.json", new OpenApiDriftReport(List.of(),0,0,0,0,0,0,Map.of())); }
     @Test void vaadinUiTestResult() throws Exception { assertGolden("vaadin-ui-test-result-v2.json", new VaadinUITestResult(0,0,List.of(),"http://localhost:8080")); }
+    @Test void securityIntentReport() throws Exception { assertGolden("security-intent-report-v2.json", new SecurityIntentReport(List.of())); }
 }
