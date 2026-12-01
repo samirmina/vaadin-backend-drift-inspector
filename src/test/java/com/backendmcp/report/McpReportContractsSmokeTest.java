@@ -73,8 +73,6 @@ class McpReportContractsSmokeTest {
                 new VaadinAccessibilityReport(List.of(), 0, 0, 0, 0, 0, 0),
                 OpenApiDriftReport.fromDrifts(List.of()),
                 new SecurityAuthzDriftReport(List.of()),
-                OpenApiDriftReport.fromDrifts(List.of()),
-                new SecurityAuthzDriftReport(List.of()),
                 new UserFlowReport(List.of(), List.of()),
                 new PerformanceProfile(List.of(), 0, 0, 0, 0, 0, 0, 0),
                 new PipelineAnalysisResult(List.of(), List.of(), 0, 0, 0, 0, 0, java.util.Map.of(), java.util.Map.of()),
