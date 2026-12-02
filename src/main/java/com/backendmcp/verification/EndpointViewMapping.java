@@ -50,13 +50,13 @@ public record EndpointViewMapping(
     }
 
     public String getDescription() {
+        if (status == null) return "Unknown";
         return switch (status) {
             case MATCHED -> "Matched: " + endpoint.httpMethod() + " " + endpoint.path() + " <-> " + view.viewClass();
             case MISSING_VIEW -> "Missing view for: " + endpoint.httpMethod() + " " + endpoint.path();
             case MISSING_ENDPOINT -> "Missing endpoint for view: " + view.viewClass() + " (" + view.routePath() + ")";
             case API_ONLY -> "API-only endpoint: " + endpoint.httpMethod() + " " + endpoint.path();
             case STATIC_VIEW -> "Static view (no backend): " + view.viewClass();
-            default -> "Unknown";
         };
     }
 }
