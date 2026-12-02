@@ -29,5 +29,7 @@ class SchemaV2ReportContractsTest {
                 new BackendModel(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), java.util.Map.of()),
                 new VaadinModel(List.of(), List.of(), List.of(), List.of(), List.of(), java.util.Map.of())).schemaVersion());
         assertEquals("2.0", new DeadCodeReport(List.of(), List.of(), List.of(),0,0,0,0,0,0,0,0,0,null).schemaVersion());
+        assertEquals("2.0", new com.backendmcp.benchmark.BenchmarkAnalyzer.BenchmarkResult(0L, List.of()).schemaVersion());
+        assertEquals("2.0", new com.backendmcp.generator.ControllerGenerator.GenerationResult(true, List.of(), List.of(), List.of()).schemaVersion());
     }
 }
