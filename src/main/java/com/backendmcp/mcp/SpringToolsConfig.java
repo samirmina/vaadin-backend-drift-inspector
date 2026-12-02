@@ -37,6 +37,7 @@ public class SpringToolsConfig {
                     boolean includeDependencies = (Boolean) args.getOrDefault("include_dependencies", true);
                     boolean includeCycles = (Boolean) args.getOrDefault("include_cycles", false);
                     boolean multiModule = (Boolean) args.getOrDefault("multi_module", true);
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     
                     List<Map<String, Object>> allResults = new ArrayList<>();
                     
@@ -47,7 +48,7 @@ public class SpringToolsConfig {
                         for (TargetProject module : allProjects) {
                             SpringBeanAnalyzer analyzer = new SpringBeanAnalyzer(module.root(), SHARED_CACHE);
                             SpringBeanAnalyzer.SpringBeanAnalysis analysis = analyzer.analyzeSpringBeans(
-                                module.root(), includeDependencies, includeCycles, SHARED_CACHE);
+                                module.root(), includeDependencies, includeCycles, SHARED_CACHE, mcpConfig);
                             allResults.add(Map.of(
                                 "module", module.name(),
                                 "modulePath", module.root().toString(),
@@ -59,7 +60,7 @@ public class SpringToolsConfig {
                     } else {
                         SpringBeanAnalyzer analyzer = new SpringBeanAnalyzer(projectPath, SHARED_CACHE);
                         SpringBeanAnalyzer.SpringBeanAnalysis analysis = analyzer.analyzeSpringBeans(
-                            projectPath, includeDependencies, includeCycles, SHARED_CACHE);
+                            projectPath, includeDependencies, includeCycles, SHARED_CACHE, mcpConfig);
                         allResults.add(Map.of(
                             "module", projectPath.getFileName().toString(),
                             "modulePath", projectPath.toString(),
@@ -83,6 +84,7 @@ public class SpringToolsConfig {
                     Path projectPath = Paths.get((String) args.get("project_path"));
                     boolean groupByController = (Boolean) args.getOrDefault("group_by_controller", true);
                     boolean multiModule = (Boolean) args.getOrDefault("multi_module", true);
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     
                     List<Map<String, Object>> allResults = new ArrayList<>();
                     
@@ -134,6 +136,7 @@ public class SpringToolsConfig {
                     Path projectPath = Paths.get((String) args.get("project_path"));
                     String profile = (String) args.getOrDefault("profile", "");
                     boolean multiModule = (Boolean) args.getOrDefault("multi_module", true);
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     
                     List<Map<String, Object>> allResults = new ArrayList<>();
                     
@@ -182,6 +185,7 @@ public class SpringToolsConfig {
                     Path vaadinPath = Paths.get((String) args.get("project_path"));
                     Path backendPath = Paths.get((String) args.get("backend_path"));
                     boolean multiModule = (Boolean) args.getOrDefault("multi_module", true);
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     
                     Map<String, Object> result = new LinkedHashMap<>();
                     
@@ -291,10 +295,11 @@ public class SpringToolsConfig {
                 projectsToAnalyze = List.of(new TargetProject(projectPath, null, projectPath.getFileName().toString(), "unknown", List.of(), Map.of(), List.of()));
             }
             
+            com.backendmcp.config.DriftInspectorConfig mcpConfig = new com.backendmcp.config.DriftInspectorConfig();
             for (TargetProject project : projectsToAnalyze) {
                 SpringBeanAnalyzer analyzer = new SpringBeanAnalyzer(project.root(), SHARED_CACHE);
                 SpringBeanAnalyzer.SpringBeanAnalysis analysis = analyzer.analyzeSpringBeans(
-                    project.root(), includeDependencies, includeCycles, SHARED_CACHE);
+                    project.root(), includeDependencies, includeCycles, SHARED_CACHE, mcpConfig);
                 allResults.add(Map.of(
                     "module", project.name(),
                     "modulePath", project.root().toString(),
