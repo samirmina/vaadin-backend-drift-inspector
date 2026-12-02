@@ -63,8 +63,9 @@ public class VaadinToolsConfig {
                 McpToolsConfig.VAADIN_ONLY_SCHEMA,
                 args -> {
                     Path vaadin = Paths.get((String) args.get("vaadinRoot"));
+                    com.backendmcp.config.DriftInspectorConfig config = loadConfig(args);
                     NavigationAnalyzer analyzer = new NavigationAnalyzer();
-                    NavigationReport report = analyzer.analyze(vaadin);
+                    NavigationReport report = analyzer.analyze(vaadin, config);
                     StringBuilder sb = new StringBuilder();
                     sb.append("=== Navigation Analysis Report ===\n");
                     sb.append("Total pages: ").append(report.getTotalPages()).append("\n");
