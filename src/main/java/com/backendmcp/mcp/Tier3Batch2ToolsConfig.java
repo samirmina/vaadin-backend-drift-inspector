@@ -48,8 +48,9 @@ public class Tier3Batch2ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     RefactoringSuggestionAnalyzer analyzer = new RefactoringSuggestionAnalyzer();
-                    RefactoringSuggestionAnalysisResult result = analyzer.analyze(backend);
+                    RefactoringSuggestionAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -74,8 +75,9 @@ public class Tier3Batch2ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     DockerfileK8sAnalyzer analyzer = new DockerfileK8sAnalyzer();
-                    DockerfileK8sAnalysisResult result = analyzer.analyze(backend);
+                    DockerfileK8sAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -100,6 +102,7 @@ public class Tier3Batch2ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     ApiDocsGenerator analyzer = new ApiDocsGenerator();
                     ApiDocsAnalysisResult result = analyzer.analyze(backend);
                     return result.toSummary();
@@ -126,8 +129,9 @@ public class Tier3Batch2ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     TestQualityAnalyzer analyzer = new TestQualityAnalyzer();
-                    TestQualityAnalysisResult result = analyzer.analyze(backend);
+                    TestQualityAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);

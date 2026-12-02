@@ -50,8 +50,9 @@ public class Tier3Batch1ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     DependencyVulnerabilityScanner analyzer = new DependencyVulnerabilityScanner();
-                    DependencyVulnerabilityAnalysisResult result = analyzer.analyze(backend);
+                    DependencyVulnerabilityAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -76,8 +77,9 @@ public class Tier3Batch1ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     LicenseComplianceScanner analyzer = new LicenseComplianceScanner();
-                    LicenseComplianceAnalysisResult result = analyzer.analyze(backend);
+                    LicenseComplianceAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -102,8 +104,9 @@ public class Tier3Batch1ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     CodeQualityAnalyzer analyzer = new CodeQualityAnalyzer();
-                    CodeQualityAnalysisResult result = analyzer.analyze(backend);
+                    CodeQualityAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);

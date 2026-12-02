@@ -48,8 +48,9 @@ public class Tier3Batch3ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     CircuitBreakerAnalyzer analyzer = new CircuitBreakerAnalyzer();
-                    CircuitBreakerAnalysisResult result = analyzer.analyze(backend);
+                    CircuitBreakerAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -74,8 +75,9 @@ public class Tier3Batch3ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     DistributedTracingAnalyzer analyzer = new DistributedTracingAnalyzer();
-                    DistributedTracingAnalysisResult result = analyzer.analyze(backend);
+                    DistributedTracingAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -100,8 +102,9 @@ public class Tier3Batch3ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     MultiTenancyAnalyzer analyzer = new MultiTenancyAnalyzer();
-                    MultiTenancyAnalysisResult result = analyzer.analyze(backend);
+                    MultiTenancyAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -126,8 +129,9 @@ public class Tier3Batch3ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     ThreadPoolAnalyzer analyzer = new ThreadPoolAnalyzer();
-                    ThreadPoolAnalysisResult result = analyzer.analyze(backend);
+                    ThreadPoolAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);

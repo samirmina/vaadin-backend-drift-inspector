@@ -115,6 +115,15 @@ public class McpToolsConfig {
         org.slf4j.LoggerFactory.getLogger(McpToolsConfig.class).warn("[MCP] tool={} code={} error={}", tool, code, safeMessage(e));
     }
 
+
+    public static com.backendmcp.config.DriftInspectorConfig loadMcpConfig(Map<String, Object> args) {
+        try {
+            String configFile = String.valueOf(args.getOrDefault("configFile", "drift-inspector.yaml"));
+            return com.backendmcp.config.ConfigLoader.load(java.nio.file.Paths.get(configFile));
+        } catch (Exception ignored) {
+            return new com.backendmcp.config.DriftInspectorConfig();
+        }
+    }
     /* ------------------------------------------------------------------ */
     /* Helper: coverage gate enforcement                                  */
     /* ------------------------------------------------------------------ */

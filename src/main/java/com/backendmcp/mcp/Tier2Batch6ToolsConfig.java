@@ -46,8 +46,9 @@ public class Tier2Batch6ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     MemoryLeakAnalyzer analyzer = new MemoryLeakAnalyzer();
-                    MemoryLeakAnalysisResult result = analyzer.analyze(backend);
+                    MemoryLeakAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -72,8 +73,9 @@ public class Tier2Batch6ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     DtoEntityMappingAnalyzer analyzer = new DtoEntityMappingAnalyzer();
-                    DtoEntityMappingAnalysisResult result = analyzer.analyze(backend);
+                    DtoEntityMappingAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -98,8 +100,9 @@ public class Tier2Batch6ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     ResponseStandardAnalyzer analyzer = new ResponseStandardAnalyzer();
-                    ResponseStandardAnalysisResult result = analyzer.analyze(backend);
+                    ResponseStandardAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);

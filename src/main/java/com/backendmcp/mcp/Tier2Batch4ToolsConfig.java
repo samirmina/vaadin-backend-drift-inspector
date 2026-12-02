@@ -52,8 +52,9 @@ public class Tier2Batch4ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     MessagingAnalyzer analyzer = new MessagingAnalyzer();
-                    MessagingAnalysisResult result = analyzer.analyze(backend);
+                    MessagingAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -78,8 +79,9 @@ public class Tier2Batch4ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     ScheduledTasksAnalyzer analyzer = new ScheduledTasksAnalyzer();
-                    ScheduledTasksAnalysisResult result = analyzer.analyze(backend);
+                    ScheduledTasksAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -104,8 +106,9 @@ public class Tier2Batch4ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     RetryTimeoutAnalyzer analyzer = new RetryTimeoutAnalyzer();
-                    RetryTimeoutAnalysisResult result = analyzer.analyze(backend);
+                    RetryTimeoutAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -130,8 +133,9 @@ public class Tier2Batch4ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     PaginationSortingAnalyzer analyzer = new PaginationSortingAnalyzer();
-                    PaginationSortingAnalysisResult result = analyzer.analyze(backend);
+                    PaginationSortingAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -156,8 +160,9 @@ public class Tier2Batch4ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     AuditingSoftDeleteAnalyzer analyzer = new AuditingSoftDeleteAnalyzer();
-                    AuditingSoftDeleteAnalysisResult result = analyzer.analyze(backend);
+                    AuditingSoftDeleteAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);

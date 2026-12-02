@@ -52,8 +52,9 @@ public class Tier1Batch1ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     DbMigrationAnalyzer analyzer = new DbMigrationAnalyzer();
-                    DbMigrationAnalysisResult result = analyzer.analyze(backend);
+                    DbMigrationAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -78,8 +79,9 @@ public class Tier1Batch1ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     ExceptionHandlingAnalyzer analyzer = new ExceptionHandlingAnalyzer();
-                    ExceptionHandlingAnalysisResult result = analyzer.analyze(backend);
+                    ExceptionHandlingAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -104,8 +106,9 @@ public class Tier1Batch1ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     ValidationAnalyzer analyzer = new ValidationAnalyzer();
-                    ValidationAnalysisResult result = analyzer.analyze(backend);
+                    ValidationAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -130,8 +133,9 @@ public class Tier1Batch1ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     CachingAnalyzer analyzer = new CachingAnalyzer();
-                    CachingAnalysisResult result = analyzer.analyze(backend);
+                    CachingAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -156,8 +160,9 @@ public class Tier1Batch1ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     AsyncReactiveAnalyzer analyzer = new AsyncReactiveAnalyzer();
-                    AsyncReactiveAnalysisResult result = analyzer.analyze(backend);
+                    AsyncReactiveAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);

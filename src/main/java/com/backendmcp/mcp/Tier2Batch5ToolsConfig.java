@@ -56,8 +56,9 @@ public class Tier2Batch5ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     ApiVersioningAnalyzer analyzer = new ApiVersioningAnalyzer();
-                    ApiVersioningAnalysisResult result = analyzer.analyze(backend);
+                    ApiVersioningAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -82,8 +83,9 @@ public class Tier2Batch5ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     BackwardCompatibilityAnalyzer analyzer = new BackwardCompatibilityAnalyzer();
-                    BackwardCompatibilityAnalysisResult result = analyzer.analyze(backend);
+                    BackwardCompatibilityAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -108,8 +110,9 @@ public class Tier2Batch5ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     ActuatorExposureAnalyzer analyzer = new ActuatorExposureAnalyzer();
-                    ActuatorExposureAnalysisResult result = analyzer.analyze(backend);
+                    ActuatorExposureAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -134,8 +137,9 @@ public class Tier2Batch5ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     SwaggerExposureAnalyzer analyzer = new SwaggerExposureAnalyzer();
-                    SwaggerExposureAnalysisResult result = analyzer.analyze(backend);
+                    SwaggerExposureAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -160,8 +164,9 @@ public class Tier2Batch5ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     InterceptorsFiltersAnalyzer analyzer = new InterceptorsFiltersAnalyzer();
-                    InterceptorsFiltersAnalysisResult result = analyzer.analyze(backend);
+                    InterceptorsFiltersAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);

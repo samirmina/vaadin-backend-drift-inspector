@@ -52,8 +52,9 @@ public class Tier2Batch3ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     DbPoolAnalyzer analyzer = new DbPoolAnalyzer();
-                    DbPoolAnalysisResult result = analyzer.analyze(backend);
+                    DbPoolAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -78,8 +79,9 @@ public class Tier2Batch3ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     SessionCsrfAnalyzer analyzer = new SessionCsrfAnalyzer();
-                    SessionCsrfAnalysisResult result = analyzer.analyze(backend);
+                    SessionCsrfAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -104,8 +106,9 @@ public class Tier2Batch3ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     CorsAnalyzer analyzer = new CorsAnalyzer();
-                    CorsAnalysisResult result = analyzer.analyze(backend);
+                    CorsAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -130,8 +133,9 @@ public class Tier2Batch3ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     FileUploadAnalyzer analyzer = new FileUploadAnalyzer();
-                    FileUploadAnalysisResult result = analyzer.analyze(backend);
+                    FileUploadAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -156,8 +160,9 @@ public class Tier2Batch3ToolsConfig {
                 }""",
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig mcpConfig = McpToolsConfig.loadMcpConfig(args);
                     WebSocketAnalyzer analyzer = new WebSocketAnalyzer();
-                    WebSocketAnalysisResult result = analyzer.analyze(backend);
+                    WebSocketAnalysisResult result = analyzer.analyze(backend, mcpConfig);
                     return result.toSummary();
                 },
                 McpToolsConfig::coverageGateFromArgs);
