@@ -263,5 +263,9 @@ public class JProfilerBenchmarkRunner {
         long cpuDeltaNs,
         int threadCount,
         Instant timestamp
-    ) {}
+    ) {
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
+        public String toSummary() { return "BenchmarkResult[schemaVersion=2.0, name=" + name + ", durationMs=" + durationMs + "]"; }
+    }
 }

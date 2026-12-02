@@ -259,12 +259,20 @@ public class VaadinDockerTestRunner {
         boolean success,
         List<String> logs,
         int exitCode
-    ) {}
+    ) {
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
+        public String toSummary() { return "TestRunResult[schemaVersion=2.0, success=" + success + ", exitCode=" + exitCode + "]"; }
+    }
 
     public record FullTestResult(
         boolean success,
         String message,
         Duration duration,
         List<String> logs
-    ) {}
+    ) {
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
+        public String toSummary() { return "FullTestResult[schemaVersion=2.0, success=" + success + ", duration=" + duration + "]"; }
+    }
 }

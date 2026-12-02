@@ -455,5 +455,11 @@ public class ComplianceReporter {
         Instant timestamp,
         Set<String> frameworks,
         Map<String, Object> evidence
-    ) {}
+    ) {
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
+        public String toSummary() {
+            return "ComplianceReport[schemaVersion=2.0, project=" + projectName + ", frameworks=" + frameworks + "]";
+        }
+    }
 }
