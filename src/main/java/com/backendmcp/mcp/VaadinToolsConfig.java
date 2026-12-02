@@ -35,7 +35,8 @@ public class VaadinToolsConfig {
                 McpToolsConfig.VAADIN_ONLY_SCHEMA,
                 args -> {
                     Path vaadin = Paths.get((String) args.get("vaadinRoot"));
-                    VaadinModel model = new VaadinAnalyzer().analyze(vaadin, null);
+                    com.backendmcp.config.DriftInspectorConfig config = loadConfig(args);
+                    VaadinModel model = new VaadinAnalyzer().analyze(vaadin, config);
                     return vaadinSummary(model);
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -48,7 +49,8 @@ public class VaadinToolsConfig {
                 McpToolsConfig.VAADIN_ONLY_SCHEMA,
                 args -> {
                     Path vaadin = Paths.get((String) args.get("vaadinRoot"));
-                    UserFlowReport report = new UserFlowAnalyzer().analyze(vaadin, null);
+                    com.backendmcp.config.DriftInspectorConfig config = loadConfig(args);
+                    UserFlowReport report = new UserFlowAnalyzer().analyze(vaadin, config);
                     return userFlowSummary(report);
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -92,7 +94,8 @@ public class VaadinToolsConfig {
                 }""",
                 args -> {
                     Path vaadin = Paths.get((String) args.get("vaadinRoot"));
-                    VaadinLayoutReport report = new VaadinLayoutAnalyzer().analyze(vaadin);
+                    com.backendmcp.config.DriftInspectorConfig config = loadConfig(args);
+                    VaadinLayoutReport report = new VaadinLayoutAnalyzer().analyze(vaadin, config);
                     return vaadinLayoutSummary(report);
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -113,7 +116,8 @@ public class VaadinToolsConfig {
                 }""",
                 args -> {
                     Path vaadin = Paths.get((String) args.get("vaadinRoot"));
-                    VaadinStyleReport report = new VaadinStyleAnalyzer().analyze(vaadin);
+                    com.backendmcp.config.DriftInspectorConfig config = loadConfig(args);
+                    VaadinStyleReport report = new VaadinStyleAnalyzer().analyze(vaadin, config);
                     return vaadinStyleSummary(report);
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -134,7 +138,8 @@ public class VaadinToolsConfig {
                 }""",
                 args -> {
                     Path vaadin = Paths.get((String) args.get("vaadinRoot"));
-                    VaadinAccessibilityReport report = new VaadinAccessibilityAnalyzer().analyze(vaadin);
+                    com.backendmcp.config.DriftInspectorConfig config = loadConfig(args);
+                    VaadinAccessibilityReport report = new VaadinAccessibilityAnalyzer().analyze(vaadin, config);
                     return vaadinAccessibilitySummary(report);
                 },
                 McpToolsConfig::coverageGateFromArgs);
@@ -161,6 +166,15 @@ public class VaadinToolsConfig {
                 McpToolsConfig::coverageGateFromArgs);
     }
 
+
+    private static com.backendmcp.config.DriftInspectorConfig loadConfig(Map<String, Object> args) {
+        try {
+            String configFile = (String) args.getOrDefault("configFile", "drift-inspector.yaml");
+            return com.backendmcp.config.ConfigLoader.load(Paths.get(configFile));
+        } catch (Exception ignored) {
+            return new com.backendmcp.config.DriftInspectorConfig();
+        }
+    }
     private static String vaadinSummary(VaadinModel model) {
         StringBuilder sb = new StringBuilder();
         sb.append("=== Vaadin Full Analysis Report ===\n");

@@ -50,7 +50,7 @@ public class PipelineToolsConfig {
                     
                     for (TargetProject project : projectsToAnalyze) {
                         Path modulePath = project.root();
-                        PipelineAnalysisResult result = new PipelineAnalyzer(modulePath).analyze(modulePath);
+                        com.backendmcp.config.DriftInspectorConfig config; try { config = com.backendmcp.config.ConfigLoader.load(java.nio.file.Paths.get((String) args.getOrDefault("configFile","drift-inspector.yaml"))); } catch (Exception e) { config = new com.backendmcp.config.DriftInspectorConfig(); } PipelineAnalysisResult result = new PipelineAnalyzer(modulePath).analyze(modulePath, config);
                         allResults.add(Map.of(
                             "module", project.name(),
                             "modulePath", modulePath.toString(),

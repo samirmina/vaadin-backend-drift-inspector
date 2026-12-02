@@ -26,7 +26,9 @@ public class PerformanceToolsConfig {
                 McpToolsConfig.BACKEND_ONLY_SCHEMA,
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
-                    PerformanceProfile result = new PerformanceAnalyzer(backend).analyze(backend);
+                    com.backendmcp.config.DriftInspectorConfig config;
+                    try { config = com.backendmcp.config.ConfigLoader.load(java.nio.file.Paths.get((String) args.getOrDefault("configFile", "drift-inspector.yaml"))); } catch (Exception e) { config = new com.backendmcp.config.DriftInspectorConfig(); }
+                    PerformanceProfile result = new PerformanceAnalyzer(backend).analyze(backend, config);
                     return performanceSummary(result);
                 },
                 McpToolsConfig::coverageGateFromArgs);

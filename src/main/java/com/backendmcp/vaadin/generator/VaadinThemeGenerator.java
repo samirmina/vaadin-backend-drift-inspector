@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.util.List;
 
 /**
@@ -26,14 +28,36 @@ public final class VaadinThemeGenerator {
      * Result of theme generation.
      */
     public static class GenerationResult {
+        @JsonProperty("schemaVersion")
+        public final String schemaVersion;
         public final boolean success;
         public final List<String> generatedFiles;
         public final List<String> errors;
 
         public GenerationResult(boolean success, List<String> generatedFiles, List<String> errors) {
+            this("2.0", success, generatedFiles, errors);
+        }
+
+        public GenerationResult(String schemaVersion, boolean success, List<String> generatedFiles, List<String> errors) {
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
             this.success = success;
-            this.generatedFiles = generatedFiles;
-            this.errors = errors;
+            this.generatedFiles = generatedFiles == null ? List.of() : List.copyOf(generatedFiles);
+            this.errors = errors == null ? List.of() : List.copyOf(errors);
+        }
+
+        public String schemaVersion() { return schemaVersion; }
+        public boolean success() { return success; }
+        public List<String> generatedFiles() { return generatedFiles; }
+        public List<String> errors() { return errors; }
+
+        public String toSummary() {
+            StringBuilder sb = new StringBuilder();
+            sb.append("Schema Version: ").append(schemaVersion).append("\n");
+            sb.append("Success: ").append(success).append("\n");
+            sb.append("Generated files: ").append(generatedFiles.size()).append("\n");
+            sb.append("Errors: ").append(errors.size()).append("\n");
+            for (String e : errors) sb.append("  - ").append(e).append("\n");
+            return sb.toString();
         }
     }
 
