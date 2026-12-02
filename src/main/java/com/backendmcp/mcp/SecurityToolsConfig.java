@@ -33,8 +33,10 @@ public class SecurityToolsConfig {
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
                     String configFile = (String) args.getOrDefault("configFile", "drift-inspector.yaml");
+                    com.backendmcp.config.DriftInspectorConfig config;
+                    try { config = com.backendmcp.config.ConfigLoader.load(java.nio.file.Paths.get(configFile)); } catch (Exception e) { config = new com.backendmcp.config.DriftInspectorConfig(); }
                     SecurityIntentAnalyzer analyzer = new SecurityIntentAnalyzer(backend);
-                    SecurityIntentReport report = analyzer.analyze(backend);
+                    SecurityIntentReport report = analyzer.analyze(backend, config);
                     StringBuilder sb = new StringBuilder();
                     sb.append("=== Security Scan Report ===\n");
                     sb.append("Total findings: ").append(report.getTotalFindings()).append("\n");
@@ -59,8 +61,9 @@ public class SecurityToolsConfig {
                 McpToolsConfig.BACKEND_ONLY_SCHEMA,
                 args -> {
                     Path backend = Paths.get((String) args.get("backendRoot"));
+                    com.backendmcp.config.DriftInspectorConfig config = McpToolsConfig.loadMcpConfig(args);
                     SecurityDeepScanAnalyzer analyzer = new SecurityDeepScanAnalyzer();
-                    SecurityDeepScanReport report = analyzer.analyze(backend);
+                    SecurityDeepScanReport report = analyzer.analyze(backend, config);
                     StringBuilder sb = new StringBuilder();
                     sb.append("=== Security Deep Scan Report ===\n");
                     sb.append("Total findings: ").append(report.getTotalFindings()).append("\n");
