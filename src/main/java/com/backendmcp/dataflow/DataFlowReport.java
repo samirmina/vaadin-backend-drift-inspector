@@ -24,6 +24,7 @@ public class DataFlowReport {
     }
 
     public String getSchemaVersion() { return schemaVersion; }
+    public String schemaVersion() { return schemaVersion; }
     public List<DataFlowTrace> getTraces() { return traces; }
     public List<DataFlowIssue> getIssues() { return issues; }
     public int getTotalTraces() { return traces.size(); }

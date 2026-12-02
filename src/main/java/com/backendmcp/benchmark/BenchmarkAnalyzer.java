@@ -72,16 +72,30 @@ public final class BenchmarkAnalyzer {
      * Complete benchmark result.
      */
     public static class BenchmarkResult {
+        public final String schemaVersion;
         public final long totalDurationMs;
         public final List<AnalyzerTiming> analyzerResults;
 
         public BenchmarkResult(long totalDurationMs, List<AnalyzerTiming> analyzerResults) {
+            this("2.0", totalDurationMs, analyzerResults);
+        }
+
+        public BenchmarkResult(String schemaVersion, long totalDurationMs, List<AnalyzerTiming> analyzerResults) {
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
             this.totalDurationMs = totalDurationMs;
-            this.analyzerResults = analyzerResults;
+            this.analyzerResults = analyzerResults == null ? List.of() : analyzerResults;
+        }
+
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion")
+        public String schemaVersion() { return schemaVersion; }
+
+        public String toSummary() {
+            return "BenchmarkResult[schemaVersion=" + schemaVersion + ", analyzers=" + analyzerResults.size() + ", totalDurationMs=" + totalDurationMs + "]";
         }
 
         public Map<String, Object> toMap() {
             Map<String, Object> result = new LinkedHashMap<>();
+            result.put("schemaVersion", schemaVersion);
             result.put("totalDurationMs", totalDurationMs);
             List<Map<String, Object>> analyzerMaps = new ArrayList<>();
             for (AnalyzerTiming t : analyzerResults) {

@@ -35,6 +35,8 @@ public final class ControllerGenerator {
      * Result of controller generation.
      */
     public static class GenerationResult {
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion")
+        public final String schemaVersion;
         public final boolean success;
         public final List<String> generatedFiles;
         public final List<String> skippedViews;
@@ -42,10 +44,21 @@ public final class ControllerGenerator {
 
         public GenerationResult(boolean success, List<String> generatedFiles,
                                 List<String> skippedViews, List<String> errors) {
+            this("2.0", success, generatedFiles, skippedViews, errors);
+        }
+
+        public GenerationResult(String schemaVersion, boolean success, List<String> generatedFiles,
+                                List<String> skippedViews, List<String> errors) {
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
             this.success = success;
-            this.generatedFiles = generatedFiles;
-            this.skippedViews = skippedViews;
-            this.errors = errors;
+            this.generatedFiles = generatedFiles == null ? List.of() : generatedFiles;
+            this.skippedViews = skippedViews == null ? List.of() : skippedViews;
+            this.errors = errors == null ? List.of() : errors;
+        }
+
+        public String schemaVersion() { return schemaVersion; }
+        public String toSummary() {
+            return "GenerationResult[schemaVersion=" + schemaVersion + ", success=" + success + ", generated=" + generatedFiles.size() + ", errors=" + errors.size() + "]";
         }
     }
 
