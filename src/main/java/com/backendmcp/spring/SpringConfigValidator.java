@@ -211,5 +211,11 @@ public class SpringConfigValidator {
         List<String> warnings,
         List<String> unknownProperties,
         List<String> missingRequired
-    ) implements java.io.Serializable {}
+    ) implements java.io.Serializable {
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
+        public String toSummary() {
+            return "ConfigValidationResult[schemaVersion=2.0, valid=" + valid + ", errors=" + (errors==null?0:errors.size()) + ", warnings=" + (warnings==null?0:warnings.size()) + "]";
+        }
+    }
 }

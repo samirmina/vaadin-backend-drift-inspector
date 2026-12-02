@@ -162,8 +162,16 @@ public final class CacheManager {
             this.errors = errors;
         }
 
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion")
+        public String schemaVersion() { return "2.0"; }
+
+        public String toSummary() {
+            return "CacheClearResult[schemaVersion=2.0, success=" + success + ", actions=" + (actions==null?0:actions.size()) + ", errors=" + (errors==null?0:errors.size()) + "]";
+        }
+
         public Map<String, Object> toMap() {
             Map<String, Object> result = new LinkedHashMap<>();
+            result.put("schemaVersion", "2.0");
             result.put("success", success);
             result.put("actions", actions);
             result.put("errors", errors);
