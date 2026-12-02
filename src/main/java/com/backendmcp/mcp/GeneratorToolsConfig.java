@@ -47,6 +47,7 @@ public class GeneratorToolsConfig {
                         return new com.fasterxml.jackson.databind.ObjectMapper()
                                 .writerWithDefaultPrettyPrinter().writeValueAsString(
                                         Map.of(
+                                                "schemaVersion", result.schemaVersion(),
                                                 "success", result.success,
                                                 "generatedFiles", result.generatedFiles,
                                                 "skippedViews", result.skippedViews,

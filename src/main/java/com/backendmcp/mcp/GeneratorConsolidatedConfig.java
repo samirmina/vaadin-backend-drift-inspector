@@ -68,6 +68,7 @@ public class GeneratorConsolidatedConfig {
                                     "module", moduleName,
                                     "modulePath", bp.root().toString(),
                                     "vaadinPath", vaadinPath.toString(),
+                                    "schemaVersion", cResult.schemaVersion(),
                                     "success", cResult.success,
                                     "type", "controller",
                                     "generatedFiles", cResult.generatedFiles,
