@@ -27,20 +27,34 @@ public final class ConfigValidator {
      * Validation result — structured data for programmatic consumption.
      */
     public static class ValidationResult {
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion")
+        public final String schemaVersion;
         public final boolean valid;
         public final List<String> errors;
         public final List<String> warnings;
         public final List<String> info;
 
         public ValidationResult(boolean valid, List<String> errors, List<String> warnings, List<String> info) {
+            this("2.0", valid, errors, warnings, info);
+        }
+
+        public ValidationResult(String schemaVersion, boolean valid, List<String> errors, List<String> warnings, List<String> info) {
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
             this.valid = valid;
-            this.errors = errors;
-            this.warnings = warnings;
-            this.info = info;
+            this.errors = errors == null ? List.of() : errors;
+            this.warnings = warnings == null ? List.of() : warnings;
+            this.info = info == null ? List.of() : info;
+        }
+
+        public String schemaVersion() { return schemaVersion; }
+
+        public String toSummary() {
+            return "ConfigValidation[schemaVersion=" + schemaVersion + ", valid=" + valid + ", errors=" + errors.size() + ", warnings=" + warnings.size() + "]";
         }
 
         public Map<String, Object> toMap() {
             Map<String, Object> result = new LinkedHashMap<>();
+            result.put("schemaVersion", schemaVersion);
             result.put("valid", valid);
             result.put("errors", errors);
             result.put("warnings", warnings);

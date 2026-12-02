@@ -93,6 +93,7 @@ public class GeneratorConsolidatedConfig {
                                 allResults.add(Map.of(
                                     "module", moduleName,
                                     "modulePath", vp.root().toString(),
+                                    "schemaVersion", eResult.schemaVersion(),
                                     "success", eResult.success,
                                     "type", "entity",
                                     "generatedFiles", eResult.generatedFiles,

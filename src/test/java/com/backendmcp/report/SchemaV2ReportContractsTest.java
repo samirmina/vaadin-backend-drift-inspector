@@ -31,5 +31,8 @@ class SchemaV2ReportContractsTest {
         assertEquals("2.0", new DeadCodeReport(List.of(), List.of(), List.of(),0,0,0,0,0,0,0,0,0,null).schemaVersion());
         assertEquals("2.0", new com.backendmcp.benchmark.BenchmarkAnalyzer.BenchmarkResult(0L, List.of()).schemaVersion());
         assertEquals("2.0", new com.backendmcp.generator.ControllerGenerator.GenerationResult(true, List.of(), List.of(), List.of()).schemaVersion());
+        assertEquals("2.0", new com.backendmcp.generator.EntityGenerator.GenerationResult(true, List.of(), List.of()).schemaVersion());
+        assertEquals("2.0", new com.backendmcp.generator.OpenApiGenerator.GenerationResult(true, "out.yaml", 0, List.of()).schemaVersion());
+        assertEquals("2.0", new com.backendmcp.config.ConfigValidator.ValidationResult(true, List.of(), List.of(), List.of()).schemaVersion());
     }
 }

@@ -29,17 +29,27 @@ public final class OpenApiGenerator {
      * Result of OpenAPI generation.
      */
     public static class GenerationResult {
+        @com.fasterxml.jackson.annotation.JsonProperty("schemaVersion")
+        public final String schemaVersion;
         public final boolean success;
         public final String outputFile;
         public final int endpointCount;
         public final List<String> errors;
 
         public GenerationResult(boolean success, String outputFile, int endpointCount, List<String> errors) {
+            this("2.0", success, outputFile, endpointCount, errors);
+        }
+
+        public GenerationResult(String schemaVersion, boolean success, String outputFile, int endpointCount, List<String> errors) {
+            this.schemaVersion = (schemaVersion == null || schemaVersion.isBlank()) ? "2.0" : schemaVersion;
             this.success = success;
             this.outputFile = outputFile;
             this.endpointCount = endpointCount;
-            this.errors = errors;
+            this.errors = errors == null ? List.of() : errors;
         }
+
+        public String schemaVersion() { return schemaVersion; }
+        public String toSummary() { return "GenerationResult[schemaVersion=" + schemaVersion + ", success=" + success + ", endpointCount=" + endpointCount + ", errors=" + errors.size() + "]"; }
     }
 
     /**
