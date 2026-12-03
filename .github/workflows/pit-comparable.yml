@@ -3,6 +3,10 @@ name: pit-comparable
 on:
   workflow_dispatch:
     inputs:
+      ref:
+        description: "Git ref to run (branch, tag, or SHA)"
+        required: false
+        default: "snapshot/backend-mcp-full-state-20261120"
       reports_dir:
         description: "Reports directory under target/pit-evidence"
         required: false
@@ -14,6 +18,8 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
