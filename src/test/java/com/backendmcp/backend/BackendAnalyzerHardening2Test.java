@@ -96,4 +96,51 @@ class BackendAnalyzerHardening2Test {
         assertThat(model.dtos()).anyMatch(d -> d.className().endsWith("D") && d.fields().stream().anyMatch(f -> f.fieldName().equals("ys")));
         assertThat(model.enums()).anyMatch(e -> e.enumClass().endsWith("S") && e.values().containsAll(java.util.List.of("A","B")));
     }
+
+    @Test
+    void resolveTypeWithGenericsAndContextBranches(@TempDir Path tempDir) throws Exception {
+        Files.writeString(tempDir.resolve("G.java"), """
+            package com.ex;
+            import java.util.List;
+            import com.other.Foo;
+            class G { List<String> names; Foo foo; Bar bar; java.util.Set<Long> ids; }
+            class Bar {}
+            """);
+        JavaParser parser = new JavaParser();
+        var cu = parser.parse(tempDir.resolve("G.java")).getResult().orElseThrow();
+        ClassOrInterfaceDeclaration g = cu.getClassByName("G").orElseThrow();
+        BackendAnalyzer analyzer = new BackendAnalyzer(tempDir);
+        ClassOrInterfaceType list = (ClassOrInterfaceType) g.getFieldByName("names").orElseThrow().getElementType();
+        ClassOrInterfaceType foo = (ClassOrInterfaceType) g.getFieldByName("foo").orElseThrow().getElementType();
+        ClassOrInterfaceType bar = (ClassOrInterfaceType) g.getFieldByName("bar").orElseThrow().getElementType();
+        ClassOrInterfaceType set = (ClassOrInterfaceType) g.getFieldByName("ids").orElseThrow().getElementType();
+
+        String r1 = analyzer.handleResolveTypeFallbackException(new RuntimeException(), list, g);
+        String r2 = analyzer.handleResolveTypeFallbackException(new RuntimeException(), foo, g);
+        String r3 = analyzer.handleResolveTypeFallbackException(new RuntimeException(), bar, g);
+        String r4 = analyzer.handleResolveTypeFallbackException(new RuntimeException(), set, g);
+        assertThat(r1).contains("List");
+        assertThat(r2).isIn("Foo", "com.other.Foo");
+        assertThat(r3).isIn("Bar", "com.ex.Bar");
+        assertThat(r4).contains("Set");
+    }
+
+    @Test
+    void repositoryAnnotationAndExtendedRepositoryVariants(@TempDir Path tempDir) throws Exception {
+        Files.writeString(tempDir.resolve("R2.java"), """
+            package com.ex;
+            import org.springframework.stereotype.Repository;
+            import org.springframework.data.repository.*;
+            interface PlainRepo extends Repository<Object,Long> { Object findByX(String x); }
+            @Repository interface AnnRepo { Object getById(Long id); }
+            interface Paging extends PagingAndSortingRepository<Object,Long> { long countByX(String x); }
+            """);
+        BackendModel model = new BackendAnalyzer(tempDir).analyze(tempDir);
+        assertThat(model.repositoryMethods()).extracting(RepositoryMethod::repositoryInterface)
+                .anySatisfy(c -> assertThat(c).endsWith("PlainRepo"))
+                .anySatisfy(c -> assertThat(c).endsWith("AnnRepo"))
+                .anySatisfy(c -> assertThat(c).endsWith("Paging"));
+        assertThat(model.repositoryMethods().stream().filter(m -> m.methodName().equals("countByX")).findFirst().orElseThrow().queryType())
+                .isEqualTo(RepositoryMethod.QueryType.DERIVED);
+    }
 }
