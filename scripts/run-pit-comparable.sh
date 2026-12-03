@@ -7,7 +7,8 @@ mkdir -p "$OUT"
 LOG="${OUT}/pit.log"
 echo "Comparable PIT run: $(date -Iseconds)" | tee "$LOG"
 echo "reportsDirectory=$OUT" | tee -a "$LOG"
-mvn org.pitest:pitest-maven:mutationCoverage \
+mvn -B -ntp -DskipTests compile test-compile | tee -a "$LOG"
+mvn -B -ntp org.pitest:pitest-maven:mutationCoverage \
   -Dmutators=DEFAULTS \
   -DtimestampedReports=false \
   -DreportsDirectory="$OUT" \
