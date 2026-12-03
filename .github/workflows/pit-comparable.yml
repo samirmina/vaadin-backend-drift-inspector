@@ -31,7 +31,15 @@ jobs:
           ./scripts/run-pit-comparable.sh "${{ inputs.reports_dir }}"
       - name: Upload PIT evidence
         if: always()
+        id: upload_pit
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: pit-comparable-evidence
           path: ${{ inputs.reports_dir }}
+      - name: PIT upload fallback note
+        if: always()
+        run: |
+          if [ "${{ steps.upload_pit.outcome }}" != "success" ]; then
+            echo "::warning::PIT artifact upload failed or was unavailable; comparable totals are captured in job log."
+          fi
