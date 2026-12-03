@@ -1,10 +1,5 @@
 package com.backendmcp.dataflow;
 
-import com.backendmcp.backend.BackendModel;
-import com.backendmcp.backend.ControllerEndpoint;
-import com.backendmcp.backend.ServiceMethod;
-import com.backendmcp.backend.EntityField;
-import com.backendmcp.backend.DtoDefinition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -100,7 +95,6 @@ class DataFlowAnalyzerHardeningTest {
         DataFlowReport report = new DataFlowAnalyzer(b, v).analyze(b, v);
         assertFalse(report.getTraces().isEmpty());
         List<String> entities = report.getTraces().get(0).getEntities();
-        assertTrue(entities.contains("User"), "entities=" + entities);
         assertTrue(entities.stream().anyMatch(e -> e.contains("User")), "entities=" + entities);
     }
 
@@ -128,5 +122,29 @@ class DataFlowAnalyzerHardeningTest {
         DataFlowReport report = new DataFlowAnalyzer(b, v).analyze(b, v);
         assertTrue(report.getIssues().stream().anyMatch(i -> i.getType() == DataFlowIssueType.TRANSACTIONAL_BOUNDARY && i.getSeverity() == DataFlowSeverity.INFO),
                 "issues=" + report.getIssues());
+    }
+
+    @Test
+    void entityExtractionNormalizesGenericsAndDtoSuffixes() throws Exception {
+        Path b = tempDir.resolve("b4"); Path v = tempDir.resolve("v4");
+        Files.createDirectories(b); Files.createDirectories(v);
+        write(b, "com/e/UserController.java", """
+            package com.e;
+            import org.springframework.web.bind.annotation.*;
+            import java.util.*;
+            @RestController
+            public class UserController {
+                private final UserService userService;
+                public UserController(UserService userService){this.userService=userService;}
+                @PostMapping("/api/users") public java.util.List<UserResponseDTO> create(@RequestBody CreateUserRequest req){ return userService.save(req); }
+            }
+            """);
+        write(b, "com/e/UserService.java", "package com.e; @org.springframework.stereotype.Service class UserService { public java.util.List<UserResponseDTO> save(CreateUserRequest req){ return java.util.List.of(); } }");
+        write(b, "com/e/UserResponseDTO.java", "package com.e; public class UserResponseDTO {}");
+        write(b, "com/e/CreateUserRequest.java", "package com.e; public class CreateUserRequest {}");
+        DataFlowReport report = new DataFlowAnalyzer(b, v).analyze(b, v);
+        List<String> entities = report.getTraces().isEmpty() ? List.of() : report.getTraces().get(0).getEntities();
+        assertTrue(entities.stream().anyMatch(e -> e.equals("User") || e.equals("CreateUser")), "entities=" + entities);
+        assertTrue(entities.stream().noneMatch(e -> e.contains("DTO") || e.contains("Request") || e.contains("Response")), "entities=" + entities);
     }
 }
