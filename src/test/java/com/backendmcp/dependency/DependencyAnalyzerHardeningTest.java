@@ -118,7 +118,53 @@ class DependencyAnalyzerHardeningTest {
         assertNull(m.invoke(analyzer, "lowercase", names, "com.res2"));
         assertNull(m.invoke(analyzer, "java.util.List", names, "com.res2"));
         assertEquals("com.res2.A", m.invoke(analyzer, "A", names, "com.res2"));
-        assertEquals("com.res2.A", m.invoke(analyzer, "com.res2.A", names, "com.other"));
+        assertNull(m.invoke(analyzer, null, names, "com.res2"));
+        assertNull(m.invoke(analyzer, "", names, "com.res2"));
+        assertNull(m.invoke(analyzer, "  ", names, "com.res2"));
+        assertNull(m.invoke(analyzer, "java.util.Unknown", names, "com.res2"));
+        assertEquals("com.res2.A", m.invoke(analyzer, "com.res2.A", names, "com.res2"));
+        assertEquals("com.res2.A", m.invoke(analyzer, "A[]", names, "com.res2"));
+        assertNull(m.invoke(analyzer, "List<A>", names, "com.res2"));
+    }
+
+    @Test
+    void resolveTypeNameAmbiguityPrefersSamePackage() throws Exception {
+        Path p1 = tempDir.resolve("p1").resolve("com/a");
+        Path p2 = tempDir.resolve("p2").resolve("com/b");
+        Files.createDirectories(p1);
+        Files.createDirectories(p2);
+        Files.writeString(p1.resolve("X.java"), "package com.a; public class X {}");
+        Files.writeString(p2.resolve("X.java"), "package com.b; public class X {}");
+        DependencyAnalyzer analyzer = new DependencyAnalyzer(List.of(tempDir.resolve("p1"), tempDir.resolve("p2")));
+        analyzer.analyze(List.of(tempDir.resolve("p1"), tempDir.resolve("p2")));
+        var m = DependencyAnalyzer.class.getDeclaredMethod("resolveTypeNameToClass", String.class, Set.class, String.class);
+        m.setAccessible(true);
+        Set<String> names = Set.of("com.a.X", "com.b.X");
+        assertEquals("com.a.X", m.invoke(analyzer, "X", names, "com.a"));
+        assertEquals("com.b.X", m.invoke(analyzer, "X", names, "com.b"));
+        assertNull(m.invoke(analyzer, "X", names, "com.c"));
+    }
+
+    @Test
+    void classifyClassRecognizesCommonTypes() throws Exception {
+        Path pkg = tempDir.resolve("com/cls");
+        Files.createDirectories(pkg);
+        Files.writeString(pkg.resolve("MyController.java"), "package com.cls; @RestController class MyController {}");
+        Files.writeString(pkg.resolve("MyService.java"), "package com.cls; @Service class MyService {}");
+        Files.writeString(pkg.resolve("MyRepo.java"), "package com.cls; @Repository interface MyRepo {}");
+        Files.writeString(pkg.resolve("MyEntity.java"), "package com.cls; @Entity class MyEntity {}");
+        Files.writeString(pkg.resolve("UserDto.java"), "package com.cls; class UserDto {}");
+        Files.writeString(pkg.resolve("Plain.java"), "package com.cls; class Plain {}");
+        DependencyAnalyzer analyzer = new DependencyAnalyzer(tempDir);
+        DependencyModel model = analyzer.analyze(tempDir);
+        Map<String,String> types = new java.util.HashMap<>();
+        model.nodes().forEach(n -> types.put(n.className(), n.type()));
+        assertEquals("controller", types.get("com.cls.MyController"));
+        assertEquals("service", types.get("com.cls.MyService"));
+        assertEquals("interface", types.get("com.cls.MyRepo")); // classifyClass: interface check precedes annotation check
+        assertEquals("entity", types.get("com.cls.MyEntity"));
+        assertEquals("dto", types.get("com.cls.UserDto"));
+        assertEquals("other", types.get("com.cls.Plain"));
     }
 
     @Test
