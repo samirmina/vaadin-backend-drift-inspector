@@ -2,6 +2,11 @@ name: Dependency Check
 
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref to run (branch, tag, or SHA)"
+        required: false
+        default: "snapshot/backend-mcp-full-state-20261120"
   schedule:
     - cron: '0 6 * * 1'
 
@@ -18,6 +23,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
